@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lecture Studio (PPT &amp; Video) · ClassMitra Admin</title>
+<link rel="stylesheet" href="static/studio.css">
+</head>
+<body>
+<main class="wide">
+  <div class="studio-top">
+    <div>
+      <div class="admin-nav-row">
+        <a id="adminBackLink" href="admin.html#/" class="back">← Admin Dashboard</a>
+        <span class="scope-pill" id="ctxScopeBadge">All Students</span>
+      </div>
+      <h1>ClassMitra Lecture Studio</h1>
+      <p class="sub">Create AI slides with images, record the human teacher video with Best Explanation, save downloads to Admin &amp; Student storage, and publish to the Student Lecture dashboard.</p>
+    </div>
+    <a id="nextBoardLink" href="smartboard.html" class="next-top-btn">Smart TV Board →</a>
+  </div>
+
+  <div class="ctx-bar">
+    <div><label for="ctxDept">Department</label>
+      <select id="ctxDept">
+        <option value="ALL">All Departments</option>
+        <option value="COMP">COMP</option><option value="IT">IT</option><option value="AIDS">AIDS</option>
+        <option value="ENTC">ENTC</option><option value="MECH">MECH</option><option value="CIVIL">CIVIL</option><option value="ELEC">ELEC</option>
+      </select>
+    </div>
+    <div><label for="ctxYear">Year</label>
+      <select id="ctxYear">
+        <option value="ALL">All Years</option>
+        <option value="FE">FE</option><option value="SE">SE</option><option value="TE">TE</option><option value="BE">BE</option>
+      </select>
+    </div>
+    <div><label for="ctxDiv">Division</label>
+      <select id="ctxDiv">
+        <option value="ALL">All Divisions</option>
+        <option value="A">Div A</option><option value="B">Div B</option><option value="C">Div C</option><option value="D">Div D</option>
+      </select>
+    </div>
+    <div><label for="ctxSubject">Subject</label>
+      <input id="ctxSubject" type="text" value="Subject 1" placeholder="e.g. Subject 1 / DSA">
+    </div>
+  </div>
+
+  <label for="text">Your lesson text or topic</label>
+  <textarea id="text" maxlength="8000" placeholder="Paste or type your topic or lesson here"></textarea>
+
+  <label for="upload">…or upload a file instead of (or with) the text</label>
+  <input type="file" id="upload" accept=".pptx,.docx,.pdf,.png,.jpg,.jpeg,.webp,.txt,.md">
+  <p class="hint">Allowed files: PowerPoint (.pptx), Word (.docx), PDF (.pdf), images (.png .jpg .jpeg .webp) and text (.txt .md). Up to 15 MB.</p>
+
+  <div class="row3">
+    <div><label for="lang">Language</label>
+      <select id="lang"><option value="english">English</option><option value="hindi">हिन्दी</option></select></div>
+    <div><label for="tone">Speaking style</label>
+      <select id="tone">
+        <option value="teacher">Teacher</option><option value="principal">Principal</option>
+        <option value="scientist">Scientist</option><option value="farmer">Farmer</option>
+        <option value="cricketer">Cricketer</option><option value="shopkeeper">Shopkeeper</option>
+        <option value="storyteller">Storyteller</option>
+      </select></div>
+    <div><label for="imgstyle">Slide images</label>
+      <select id="imgstyle">
+        <option value="2d">2D illustration</option>
+        <option value="3d">3D render</option>
+        <option value="cinematic">Cinematic (4D look)</option>
+        <option value="photo">Real photos</option>
+        <option value="none">No images</option>
+      </select></div>
+  </div>
+
+  <label>Choose teacher face (click an image)</label>
+  <div class="face-grid" id="faceGrid"></div>
+  <div class="custom-face-box" id="customFaceBox" hidden>
+    <p class="hint" id="customFaceHint">Optional: click the LEFT corner of the mouth, then the RIGHT corner on your photo for accurate lip sync.</p>
+    <div class="custom-face-row">
+      <canvas id="fcv" width="280" height="280"></canvas>
+      <div class="custom-face-opts">
+        <label class="chk"><input type="checkbox" id="bgrem" checked> Remove plain background</label>
+        <label for="fsize">Face size</label>
+        <input type="range" id="fsize" min="0.7" max="1.4" step="0.05" value="1">
+        <button type="button" id="resetMouth" class="chip">Reset mouth</button>
+        <button type="button" id="changePhoto" class="chip">Change photo</button>
+      </div>
+    </div>
+  </div>
+
+  <label>Slide colour frame (6 colours each)</label>
+  <div class="frames" id="frames"></div>
+  <label>Or make your own colours</label>
+  <div class="custom" id="custom"></div>
+
+  <button id="go" class="go">Generate slides, audio and teacher</button>
+  <p id="msg" role="status"></p>
+
+  <section id="slidesSec" hidden>
+    <div class="sec-head-row">
+      <h2>1. Slides</h2>
+      <label class="chk-inline"><input type="checkbox" id="syncStudentDl" checked> Auto-save downloads to Student Lecture Storage too</label>
+    </div>
+    <div id="bar" data-k="none">
+      <button id="addS">+ Slide</button><button id="addT">+ Text</button><button id="addI">+ Image / Logo</button><button id="retry">Retry images</button>
+      <button id="delS">Delete slide</button>
+      <label class="cl">Slide bg <input type="color" id="bgc"></label>
+      <span class="ti"><button id="szD">A−</button><button id="szU">A+</button><button id="bold"><b>B</b></button><button id="aln">Align</button>
+        <label class="cl">Text <input type="color" id="tc"></label></span>
+      <span class="ii"><button id="newimg">New image</button><button id="descimg">Describe image</button><button id="rep">Upload image</button><button id="fit">Fill / Fit</button></span>
+      <button class="ai" id="del">Delete selected</button>
+      <button id="dlp" class="dl">Download PowerPoint (.pptx)</button>
+      <button id="dl" class="dl2">Download images (ZIP)</button>
+    </div>
+    <p class="hint">Click to select · drag to move · drag the blue corner to resize · double-click text to edit · Delete key removes. Every download saves automatically into Admin &amp; Student Lecture Storage with the lecture filename.</p>
+    <div id="slides"></div>
+  </section>
+
+  <section id="audioSec" hidden>
+    <h2>2. Spoken explanation</h2>
+    <audio id="au" controls></audio>
+    <p id="script"></p>
+  </section>
+
+  <section id="teacherSec" hidden>
+    <div class="tbar">
+      <div>
+        <h2>3. Teacher teaches your slides</h2>
+        <p class="hint">Click any teacher face below to switch the video character, press <b>Generate &amp; Start lesson video</b>, and then click <b>Publish to Student Dashboard</b> so students receive the video + slides in their Lecture section.</p>
+      </div>
+      <button id="tbest" class="best-btn" type="button" aria-pressed="false">✨ Best Explanation: OFF</button>
+    </div>
+    <div class="face-strip" id="tfaceGrid"></div>
+    <canvas id="tcv" width="1280" height="720"></canvas>
+    <div class="acts">
+      <button id="tplay" class="go2" type="button">▶ Generate &amp; Start lesson video</button>
+      <a id="tdl" hidden download="lesson.webm">Download the lesson video (WebM)</a>
+      <button id="pubLecBtn" class="pub-btn" type="button">📢 Publish Lecture &amp; Video to Students</button>
+    </div>
+    <p id="tmsg" role="status"></p>
+    <p id="pubStatus" class="pub-status" role="status" hidden></p>
+    <div class="row3">
+      <div><label for="tzoom">Screen zoom</label><input type="range" id="tzoom" min="1" max="1.35" step="0.02" value="1.06"></div>
+      <div><label for="tstrength">Mouth opening</label><input type="range" id="tstrength" min="0.5" max="2" step="0.1" value="1"></div>
+      <div><label for="tmove">Hand / body movement</label><input type="range" id="tmove" min="0" max="1.5" step="0.1" value="1"></div>
+    </div>
+  </section>
+</main>
+<input type="file" id="file" accept="image/*" hidden>
+<input type="file" id="faceFile" accept="image/*" hidden>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="static/lecture-bridge.js"></script>
+<script src="static/explain.js"></script>
+<script src="static/teacher.js"></script>
+<script src="static/studio.js"></script>
+</body>
+</html>

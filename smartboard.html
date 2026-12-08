@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart TV Board · ClassMitra Admin</title>
+<link rel="stylesheet" href="static/smartboard.css">
+</head>
+<body>
+<div class="sb-shell">
+  <header class="sb-header">
+    <div class="sb-brand">
+      <a id="adminBackLink" href="admin.html#/" class="sb-back">← Admin Dashboard</a>
+      <a id="backStudioLink" href="lecture-studio.html" class="sb-back">🎬 Lecture Studio</a>
+      <div>
+        <h1>ClassMitra Smart TV <span id="ctxScopeBadge" class="scope-tag">All Students</span></h1>
+        <span id="sbStatus" class="sb-status">Pick a subject, click 🎤 Mic to teach, draw with colorful pencils, search visuals, and publish/save slides</span>
+      </div>
+    </div>
+    <div class="sb-actions">
+      <select id="subjectSelect" aria-label="Subject" title="Select teaching subject">
+        <option value="General">Subject: General</option>
+        <option value="Geography">Geography</option>
+        <option value="History">History</option>
+        <option value="Mathematics">Mathematics</option>
+        <option value="Physics / Science">Physics / Science</option>
+        <option value="English">English</option>
+        <option value="DSA / Programming">DSA / Programming</option>
+        <option value="Python">Python (Coding)</option>
+        <option value="Java">Java (Coding)</option>
+        <option value="C++">C++ (Coding)</option>
+      </select>
+      <select id="micLang" aria-label="Speech language" title="Speech recognition language">
+        <option value="en-IN">English (India)</option>
+        <option value="en-US">English (US)</option>
+        <option value="hi-IN">हिन्दी (Hindi)</option>
+      </select>
+      <button id="micBtn" type="button" class="sb-btn sb-mic"><span class="mic-dot"></span>🎤 Mic</button>
+      <button id="visualBtn" type="button" class="sb-btn sb-vis">🗂️ Visual Storage</button>
+      <button id="codeBtn" type="button" class="sb-btn sb-code" hidden>💻 Code</button>
+      <button id="dlSlidesBtn" type="button" class="sb-btn sb-dl">📥 Download Slides</button>
+      <button id="pubBoardBtn" type="button" class="sb-btn sb-pub">📢 Publish to Students</button>
+    </div>
+  </header>
+
+  <div class="sb-toolbar">
+    <div class="tool-group tool-anchor">
+      <div id="pencils" class="tool-group" aria-label="Pencil colors"></div>
+      <div id="pencilPopover" class="tool-popover" hidden>
+        <div class="pop-row">
+          <span class="pop-lbl">Line thickness</span>
+          <span id="pencilSizeVal" class="pop-val">5 px</span>
+        </div>
+        <div class="line-preview-box"><div id="pencilPreviewLine" class="line-preview"></div></div>
+        <input id="pencilSizeRange" type="range" min="1" max="26" step="1" value="5" aria-label="Pencil thickness">
+      </div>
+    </div>
+
+    <div class="tool-group tool-anchor">
+      <button id="eraserBtn" type="button" class="tool-btn">🧹 Eraser</button>
+      <div id="eraserPopover" class="tool-popover eraser-pop" hidden>
+        <div class="pop-tabs">
+          <button id="erLassoBtn" type="button" class="pop-tab active">⭕ Circle Area</button>
+          <button id="erBrushBtn" type="button" class="pop-tab">🧽 Brush</button>
+        </div>
+        <div id="erBrushCtrl" hidden>
+          <div class="pop-row">
+            <span class="pop-lbl">Eraser size</span>
+            <span id="erSizeVal" class="pop-val">32 px</span>
+          </div>
+          <input id="erSizeRange" type="range" min="10" max="100" step="2" value="32" aria-label="Eraser size">
+        </div>
+        <p id="erHint" class="pop-hint">Draw a circle around anything on the board to erase that entire area.</p>
+      </div>
+      <button id="undoBtn" type="button" class="tool-btn">↩ Undo</button>
+      <button id="clearDrawBtn" type="button" class="tool-btn">🗑 Clear Ink</button>
+    </div>
+
+    <div class="tool-group">
+      <button id="smartToggleBtn" type="button" class="tool-btn active" title="Organize speech into Title, Sub-points, and Common lines">✨ Smart Notes: ON</button>
+      <button id="txtDown" type="button" class="tool-btn" title="Smaller text">A−</button>
+      <button id="txtUp" type="button" class="tool-btn" title="Larger text">A+</button>
+      <button id="editTxtBtn" type="button" class="tool-btn" title="Type or edit notes directly">⌨️ Type</button>
+      <button id="clearTxtBtn" type="button" class="tool-btn">Clear Slide</button>
+    </div>
+
+    <div class="tool-group page-nav">
+      <button id="prevPageBtn" type="button" class="tool-btn">◀</button>
+      <span id="pageLabel" class="page-lbl">Slide 1 / 1</span>
+      <button id="nextPageBtn" type="button" class="tool-btn">▶</button>
+      <button id="newPageBtn" type="button" class="tool-btn">+ New Slide</button>
+    </div>
+  </div>
+
+  <div class="tv-frame" id="tvFrame">
+    <div class="tv-screen">
+      <div class="tv-board-wrap" id="tvBoardWrap">
+        <div class="tv-meta">
+          <span id="tvDateBadge" class="meta-pill meta-date"></span>
+          <span id="tvSubjectBadge" class="meta-pill meta-subj">General</span>
+          <span id="tvTopicPill" class="meta-pill meta-topic" hidden>🎯 Talking about: <b id="tvTopicName"></b></span>
+          <span id="tvSlideBadge" class="meta-pill meta-num">Slide 1</span>
+        </div>
+        <div class="tv-body-grid" id="tvBodyGrid">
+          <div id="tvContent" class="tv-content">
+            <h2 id="tvTitle" class="tv-title" contenteditable="true" data-placeholder="Speak a topic or use Visual Storage…"></h2>
+            <div id="tvCards" class="tv-cards"></div>
+            <div id="tvManualText" class="tv-manual" contenteditable="true" spellcheck="false" data-placeholder="Click 🎤 Mic to speak or ⌨️ Type to write directly on the Smart TV…"></div>
+          </div>
+          <div id="tvDiagramWrap" class="tv-diagram-wrap" hidden>
+            <img id="tvDiagramImg" alt="Concept visual" title="Click image to show Delete option">
+            <span id="tvDiagramCap" class="tv-diag-cap" hidden></span>
+          </div>
+        </div>
+        <div id="tvInterim" class="tv-interim" hidden></div>
+        <button id="tvDiagramDelBtn" type="button" class="tv-diag-del" hidden title="Delete image from current slide">🗑️ Delete Image</button>
+        <canvas id="tvCanvas" width="1600" height="900"></canvas>
+      </div>
+
+      <aside id="visualPanel" class="side-panel" hidden>
+        <div class="code-head">
+          <div class="code-title"><span>🗂️ Visual Storage &amp; Web Search</span></div>
+          <button id="closeVisualBtn" type="button" class="cbtn cbtn-close" title="Close Visual Storage">✕ Close</button>
+        </div>
+        <div class="vis-search-row">
+          <input id="visSearchInput" type="text" placeholder="Search India river system map, fort, theorem…">
+          <button id="visSearchBtn" type="button" class="cbtn cbtn-go">Search</button>
+        </div>
+        <div id="visGoogleRow" class="vis-google-row" hidden>
+          <a id="visGoogleWeb" target="_blank" rel="noopener" class="cbtn">🌐 Open Google Search</a>
+          <a id="visGoogleImg" target="_blank" rel="noopener" class="cbtn cbtn-accent">🖼️ Google Images</a>
+        </div>
+        <div id="visSummary" class="vis-summary" hidden></div>
+        <div id="visResults" class="vis-grid"></div>
+        <div class="vis-saved-head">
+          <span>Saved in Board Storage</span>
+          <button id="visClearStore" type="button" class="cbtn">Clear</button>
+        </div>
+        <div id="visStorage" class="vis-grid vis-storage"></div>
+      </aside>
+
+      <aside id="codePanel" class="side-panel" hidden>
+        <div class="code-head">
+          <div class="code-title">
+            <span>💻 Smart Code Studio</span>
+            <select id="codeLang" aria-label="Programming language">
+              <option value="python">Python</option>
+              <option value="java">Java</option>
+              <option value="cpp">C++</option>
+              <option value="c">C</option>
+              <option value="javascript">JavaScript</option>
+            </select>
+          </div>
+          <div class="code-btns">
+            <button id="keypadToggleBtn" type="button" class="cbtn" title="Open on-screen Smart TV keypad">⌨️ Keypad</button>
+            <button id="ocrBtn" type="button" class="cbtn" title="Read handwritten code from the board">✏️ Pencil → Code</button>
+            <button id="ocrRunBtn" type="button" class="cbtn cbtn-accent" title="Convert pencil code and run">✏️▶ Run Pencil</button>
+            <button id="runBtn" type="button" class="cbtn cbtn-go">▶ Run</button>
+            <button id="closeCodeBtn" type="button" class="cbtn cbtn-close" title="Close Code Editor">✕ Close</button>
+          </div>
+        </div>
+        <div class="code-editor-wrap">
+          <pre id="codeLines" class="code-lines" aria-hidden="true">1</pre>
+          <textarea id="codeEdit" class="code-edit" spellcheck="false"></textarea>
+        </div>
+
+        <div id="codeKeypad" class="code-keypad" hidden>
+          <div class="kp-row kp-sym" id="kpSymbols"></div>
+          <div class="kp-grid" id="kpAlpha"></div>
+        </div>
+
+        <div class="explain-box">
+          <div class="explain-row">
+            <span class="ex-title">🎙️ Explain Slide &amp; Code</span>
+            <select id="exLang" aria-label="Explanation language">
+              <option value="english">English</option>
+              <option value="hindi">हिन्दी (Hindi)</option>
+            </select>
+            <select id="exTone" aria-label="Explanation tone">
+              <option value="friend">Friend-like tone</option>
+              <option value="teacher">Teacher tone</option>
+              <option value="simple">Simple beginner</option>
+            </select>
+            <select id="exDepth" aria-label="Explanation depth">
+              <option value="short">Small (Quick)</option>
+              <option value="medium" selected>Medium</option>
+              <option value="deep">Deep (Detailed)</option>
+            </select>
+          </div>
+          <div class="explain-row">
+            <select id="exScope" aria-label="What to explain">
+              <option value="all">Full Slide (Text → Code)</option>
+              <option value="text">Board Text Only</option>
+              <option value="code">Code Only</option>
+              <option value="range">Custom Range (From → To)</option>
+            </select>
+            <span id="rangeControls" class="range-controls" hidden>
+              From <input id="rangeFrom" type="number" min="1" value="1">
+              To <input id="rangeTo" type="number" min="1" value="5">
+            </span>
+            <button id="exMicBtn" type="button" class="cbtn cbtn-explain">🎙️ Explain Now</button>
+          </div>
+          <audio id="exAudio" controls hidden></audio>
+          <p id="exScript" class="ex-script" hidden></p>
+        </div>
+
+        <div class="code-io">
+          <div>
+            <label for="codeStdin">Input (stdin, optional)</label>
+            <textarea id="codeStdin" class="code-stdin" placeholder="Program input if needed"></textarea>
+          </div>
+          <div>
+            <div class="out-head"><label for="codeOut">Output</label><span id="codeEngine" class="engine-tag"></span></div>
+            <pre id="codeOut" class="code-out">Press ▶ Run to see output…</pre>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="tv-stand"><span class="tv-led" id="tvLed"></span></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="static/lecture-bridge.js"></script>
+<script src="static/smartboard.js"></script>
+</body>
+</html>

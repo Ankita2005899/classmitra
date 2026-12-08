@@ -18,3 +18,4 @@ output/
 *.db
 
 backend/uploads/
+static/audio/

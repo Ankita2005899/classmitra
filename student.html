@@ -58,6 +58,11 @@ details p{margin-top:8px;color:var(--muted)}
 .vid{border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;cursor:pointer;transition:transform .2s,border-color .2s;text-align:left;padding:0;font:inherit}
 .vid:hover{transform:translateY(-3px);border-color:var(--board)}.vid .th{height:84px;background:var(--board);display:grid;place-items:center}.vid div.t{padding:10px 12px}.vid small{color:var(--muted)}
 .fbx{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.fbx .btn{padding:11px 8px}
+.tv{position:fixed;inset:0;background:rgba(6,16,12,.82);display:flex;align-items:center;justify-content:center;padding:16px;z-index:40;overflow:auto}.tv[hidden]{display:none}
+.tbox{background:var(--card);border-radius:18px;width:100%;max-width:920px;padding:20px;position:relative}
+.tbox .x{position:absolute;top:8px;right:14px;border:0;background:none;font-size:28px;cursor:pointer;color:var(--ink)}
+.lec-pill{display:inline-block;background:#e2f3ea;color:var(--ok);font-size:.76rem;font-weight:700;padding:2px 9px;border-radius:99px;margin-left:6px}
+.sl-pre{margin-top:8px;background:#f6faf9;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.88rem;max-height:220px;overflow:auto}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;max-width:92vw;opacity:0;pointer-events:none;transition:.3s;z-index:9}.toast.on{opacity:1;transform:translate(-50%,0)}
 :focus-visible{outline:3px solid var(--mark);outline-offset:2px}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -77,14 +82,20 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 <span class="hi" id="hi">Student dashboard</span><a class="out" href="login.html">Log out</a>
 </header>
 <main id="app"></main>
+<div class="tv" id="svv" hidden><div class="tbox" role="dialog" aria-modal="true" aria-label="Lecture Video Player"><button class="x" id="svclose" aria-label="Close">&times;</button><h3 id="svtitle" style="margin:0 0 10px">Lecture Video</h3><video id="svid" controls style="width:100%;border-radius:12px;background:#000"></video></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 const $=s=>document.querySelector(s);
 const SUB=[1,2,3,4,5,6].map(n=>'Subject '+n);
 const att=SUB.map((s,i)=>({s,p:[18,15,12,19,14,10][i],t:[20,18,16,20,15,14][i]}));
 const NEWS=[['Exam','Exam schedule','The mid-semester exam schedule will be shared by your admin here.'],['Assignment','Assignment due soon','Share your Google Drive link for the Subject 1 assignment from the Study Hub before the due date.'],['Lecture','Lecture time changed','The live lecture of Subject 3 has moved to the next slot.'],['Notice','College notice','Please check this section daily for notices from your college.']];
-const PUR=[{id:'ppt',n:'Lecture PPTs',d:'Slides the AI teacher taught'},{id:'asg',n:'Assignments',d:'Submit with a Drive link and track it'},{id:'notes',n:'Notes',d:'Topic-wise notes for revision'},{id:'act',n:'Activities',d:'Practice given by the AI teacher'}];
-let sub=SUB[0],pur='ppt',sent={},started={};
+const PUR=[{id:'ppt',n:'Lecture PPTs & Videos',d:'Published slides, videos & Smart Board packs'},{id:'asg',n:'Assignments',d:'Submit with a Drive link and track it'},{id:'notes',n:'Notes',d:'Topic-wise notes for revision'},{id:'act',n:'Activities',d:'Practice given by the AI teacher'}];
+let sub=SUB[0],pur='ppt',sent={},started={},stuData={lectures:[],assets:[]};
+const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
+const tok=()=>encodeURIComponent(localStorage.getItem('cm_token')||'');
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fsize=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
+async function fetchStudentLectures(){try{const r=await fetch(API+'/api/lectures/student',{headers:{Authorization:'Bearer '+(localStorage.getItem('cm_token')||'')}});if(r.ok)stuData=await r.json()}catch(e){}renderLecSections()}
 try{const u=JSON.parse(localStorage.getItem('cm_user')||'null');if(u&&u.name)$('#hi').textContent='Hi, '+u.name.split(' ')[0]}catch(e){}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 const allNews=()=>{let a=[];try{a=JSON.parse(localStorage.getItem('cm_announcements'))||[]}catch(e){}return a.slice(0,3).map(x=>['Admin',x.text.slice(0,42),x.text]).concat(NEWS)};
@@ -104,12 +115,13 @@ $('#app').innerHTML=`<div class="layout">
 ${allNews().map((n,i)=>`<details ${i===0?'open':''}><summary><span class="tag">${n[0]}</span>${n[1]}${i<2?'<span class="new">New</span>':''}</summary><p>${n[2]}</p></details>`).join('')}</section>
 </div>
 <div class="col">
-<section class="card hubcard"><h2>Study Hub</h2><p>Pick your subject and what you need. Everything the AI teacher taught is in one place.</p>
-<div class="chips"><span>Lecture PPTs</span><span>Assignments</span><span>Notes</span><span>Activities</span><span>Advanced videos</span></div>
-<button class="btn" id="open">Open Study Hub</button></section>
+<section class="card hubcard"><h2>Lectures &amp; Study Hub</h2><p>Watch published Teacher Videos, view Lecture PPTs &amp; Smart Board notes, and download saved files from Student Storage.</p>
+<div class="chips"><span>Published Lectures</span><span>Lecture Videos</span><span>Lecture PPTs</span><span>Smart Board Notes</span></div>
+<button class="btn" id="open">Open Lecture Hub</button></section>
+<section class="card"><h2>Latest Published Lectures</h2><p class="sub">Published directly by your teacher from Lecture Studio &amp; Smart TV Board.</p><div id="stuDashLecs">Loading published lectures…</div></section>
 <section class="card"><div class="row"><div><h2>Timetable</h2><p class="sub" style="margin:0">Uploaded by your admin. You can only view it.</p></div><select id="ttsel" aria-label="Division"></select></div><div id="tt"></div></section>
 </div></div>`;
-drawAtt();$('#open').onclick=hub;$('#mk').onclick=()=>{const s=$('#msub').value,a=att.find(x=>x.s===s);a.p++;a.t++;drawAtt();toast('Marked present for '+s)};timetable();
+drawAtt();$('#open').onclick=hub;$('#mk').onclick=()=>{const s=$('#msub').value,a=att.find(x=>x.s===s);a.p++;a.t++;drawAtt();toast('Marked present for '+s)};timetable();fetchStudentLectures();
 }
 function drawAtt(){const p=pct();$('#bars').innerHTML=att.map(a=>`<div class="bar">${a.s}: ${a.p}/${a.t}<div><i style="width:${Math.round(a.p*100/a.t)}%"></i></div></div>`).join('');
 requestAnimationFrame(()=>{$('#fg').style.strokeDashoffset=264*(1-p/100);$('#pc').textContent=p+'%'})}
@@ -119,22 +131,31 @@ sel.innerHTML=keys.map(k=>`<option value="${k}">${k.replace('cm_timetable_','').
 const show=async()=>{let t;try{t=JSON.parse(localStorage.getItem(sel.value))}catch(e){}if(!t)return;const u=URL.createObjectURL(await (await fetch(t.data)).blob());
 box.innerHTML=`<div class="ttbox">${t.type==='application/pdf'?`<embed src="${u}" type="application/pdf">`:`<img src="${u}" alt="Timetable">`}</div><p class="sub" style="margin-top:8px"><a href="${u}" target="_blank" rel="noopener">Open full size</a></p>`};
 sel.onchange=show;show()}
-function items(){const k=`${sub}|${pur}`;return [1,2,3,4].map(i=>{const id=k+i,t=`${sub}: Topic ${i}`;
-if(pur==='ppt')return `<div class="item"><div><b>${t}</b><small>Slides taught by the AI teacher</small></div><div class="go"><button class="btn ghost sm" data-t="Demo: the PPT opens here once lectures are stored.">Open</button><button class="btn ghost sm" data-t="Demo: the PPT downloads here once lectures are stored.">Download</button></div></div>`;
+function renderLecCard(l){const t=tok();return `<div class="item"><div><b>${esc(l.title)}</b><span class="lec-pill">${l.source_kind==='smartboard'?'Smart Board':'Lecture'}</span><small>${esc(l.subject)} · ${esc(l.teacher_name||'Teacher')} · ${l.published_at?new Date(l.published_at).toLocaleDateString('en-IN'):''}</small></div><div class="go">${l.video?`<button class="btn sm" data-spv="${l.video.id}" data-tlt="${esc(l.title)}">▶ Watch Video</button>`:''}${l.slides&&l.slides.length?`<button class="btn ghost sm" data-sview="${l.id}">📖 View Slides</button>`:''}${l.pptx?`<a class="btn ghost sm" style="text-decoration:none" href="${API}/api/lectures/assets/${l.pptx.id}/download?token=${t}" download="${esc(l.pptx.name)}">📥 PPTX</a>`:''}${l.video?`<a class="btn ghost sm" style="text-decoration:none" href="${API}/api/lectures/assets/${l.video.id}/download?token=${t}" download="${esc(l.video.name)}">📥 Video</a>`:''}${l.zip?`<a class="btn ghost sm" style="text-decoration:none" href="${API}/api/lectures/assets/${l.zip.id}/download?token=${t}" download="${esc(l.zip.name)}">📥 Slides ZIP</a>`:''}</div><div id="slv-${l.id}" class="sl-pre" hidden style="width:100%"></div></div>`}
+function renderAssetRow(a){const t=tok();return `<div class="item"><div><b>${esc(a.name)}</b><small>${esc(a.asset_kind.toUpperCase())} · ${fsize(a.size)} · ${esc(a.subject)}</small></div><div class="go">${a.asset_kind==='video'?`<button class="btn sm" data-spv="${a.id}" data-tlt="${esc(a.title)}">▶ Play</button>`:''}<a class="btn ghost sm" style="text-decoration:none" href="${API}/api/lectures/assets/${a.id}/download?token=${t}" download="${esc(a.name)}">📥 Download</a></div></div>`}
+function renderLecSections(){
+  const dl=$('#stuDashLecs');if(dl){dl.innerHTML=(stuData.lectures||[]).length?stuData.lectures.slice(0,5).map(renderLecCard).join(''):'<div class="empty"><b>No published lectures yet</b><span>When your admin publishes a PPT, Video, or Smart Board lecture, it appears here.</span></div>'}
+  const hl=$('#stuHubReal');if(hl){const lecs=stuData.lectures||[],asts=stuData.assets||[];hl.innerHTML=(lecs.length?lecs.map(renderLecCard).join(''):'')+(asts.length?`<h3 style="margin:14px 0 6px">Student Lecture Storage Downloads</h3>`+asts.map(renderAssetRow).join(''):'')||'<p class="sub">No published files in Student Storage yet.</p>';}
+  const hv=$('#stuHubVids');if(hv){const vids=(stuData.assets||[]).filter(a=>a.asset_kind==='video');if(vids.length)hv.innerHTML=vids.map(v=>`<button class="vid" data-spv="${v.id}" data-tlt="${esc(v.title)}"><div class="th"><svg width="34" height="34" viewBox="0 0 24 24" fill="#f2efe4"><path d="M8 5v14l11-7z"/></svg></div><div class="t"><b>${esc(v.title)}</b><br><small>${esc(v.subject)} · ${esc(v.name)}</small></div></button>`).join('');}
+}
+function items(){const k=`${sub}|${pur}`;if(pur==='ppt')return `<div id="stuHubReal">Loading lectures from storage…</div>`;return [1,2,3,4].map(i=>{const id=k+i,t=`${sub}: Topic ${i}`;
 if(pur==='notes')return `<div class="item"><div><b>${t}</b><small>Notes for revision</small></div><div class="go"><button class="btn ghost sm" data-t="Demo: the notes open here once your teacher uploads them.">Read notes</button></div></div>`;
 if(pur==='act')return `<div class="item"><div><b>Activity ${i}: ${t}</b><small>Given by the AI teacher</small></div><div class="go">${started[id]?'<span class="done">Started</span>':`<button class="btn sm" data-a="${id}">Start activity</button>`}</div></div>`;
 return `<div class="item"><div><b>Assignment ${i}: ${t}</b><small>${sent[id]?'Submitted':'Pending'}</small></div><div class="go">${sent[id]?'<span class="done">Drive link submitted</span>':`<input type="text" id="l${id.replace(/\W/g,'')}" placeholder="Paste Google Drive link" aria-label="Drive link"><button class="btn sm" data-s="${id}">Submit</button>`}</div></div>`}).join('')}
 function hub(){
 $('#app').innerHTML=`<div class="hub"><button class="btn ghost back" id="bk">&larr; Back to dashboard</button>
-<div class="hubgrid"><section class="card"><h2>Study Hub</h2><p class="sub">Choose what you want to study.</p>
+<div class="hubgrid"><section class="card"><h2>Lectures &amp; Study Hub</h2><p class="sub">Choose what you want to study.</p>
 <label class="lbl" for="sb">Select subject</label><select id="sb">${SUB.map(s=>`<option ${s===sub?'selected':''}>${s}</option>`).join('')}</select>
 <div class="lbl" style="margin-top:16px">Select purpose</div><div class="purp">${PUR.map(p=>`<button class="po ${p.id===pur?'on':''}" data-p="${p.id}"><b>${p.n}</b><span>${p.d}</span></button>`).join('')}</div></section>
-<div class="col"><section class="card"><h2>${PUR.find(p=>p.id===pur).n} for ${sub}</h2><p class="sub">Sample items. Real content comes from your teachers once the backend is connected.</p>${items()}</section>
-<section class="card"><h2>Advanced topic videos</h2><p class="sub">Go deeper into ${sub}, picked for what you still need to understand.</p>
-<div class="vids">${[1,2,3].map(i=>`<button class="vid" data-t="Demo: the video plays here once related videos are connected."><div class="th"><svg width="34" height="34" viewBox="0 0 24 24" fill="#f2efe4"><path d="M8 5v14l11-7z"/></svg></div><div class="t"><b>Advanced: Topic ${i}</b><br><small>${sub} · ${6+i*3} min</small></div></button>`).join('')}</div></section></div></div></div>`;
-$('#bk').onclick=dash;$('#sb').onchange=e=>{sub=e.target.value;hub()};
+<div class="col"><section class="card"><h2>${PUR.find(p=>p.id===pur).n}</h2><p class="sub">Published lectures &amp; downloadable files from your teachers.</p>${items()}</section>
+<section class="card"><h2>Lecture Videos</h2><p class="sub">Watch recorded AI teacher &amp; class videos published for your division.</p>
+<div class="vids" id="stuHubVids">${[1,2,3].map(i=>`<button class="vid" data-t="Videos published by your teacher appear here automatically."><div class="th"><svg width="34" height="34" viewBox="0 0 24 24" fill="#f2efe4"><path d="M8 5v14l11-7z"/></svg></div><div class="t"><b>Lecture Video ${i}</b><br><small>${sub}</small></div></button>`).join('')}</div></section></div></div></div>`;
+$('#bk').onclick=dash;$('#sb').onchange=e=>{sub=e.target.value;hub()};renderLecSections();
 }
 document.addEventListener('click',e=>{
+const pv=e.target.closest('[data-spv]');if(pv){const v=$('#svid');$('#svtitle').textContent=pv.dataset.tlt||'Lecture Video';v.src=API+'/api/lectures/assets/'+pv.dataset.spv+'/stream?token='+tok();$('#svv').hidden=false;v.play().catch(()=>{});return}
+if(e.target.closest('#svclose')){$('#svid').pause();$('#svid').removeAttribute('src');$('#svv').hidden=true;return}
+const sv=e.target.closest('[data-sview]');if(sv){const id=+sv.dataset.sview,bx=$('#slv-'+id),lec=(stuData.lectures||[]).find(x=>x.id===id);if(bx&&lec){bx.hidden=!bx.hidden;if(!bx.hidden)bx.innerHTML=(lec.slides||[]).map(s=>`<div style="margin-bottom:8px"><b>Slide ${s.slide}:</b> ${(s.items||[]).map(esc).join(' • ')}</div>`).join('')||'No slide text available.'}return}
 const p=e.target.closest('[data-p]');if(p){pur=p.dataset.p;hub();return}
 const t=e.target.closest('[data-t]');if(t){toast(t.dataset.t);return}
 const f=e.target.closest('[data-f]');if(f){let l=[];try{l=JSON.parse(localStorage.getItem('cm_feedback'))||[]}catch(x){}let w='Student';try{w=JSON.parse(localStorage.getItem('cm_user')).name||w}catch(x){}l.push({msg:f.dataset.f,sub:$('#fsub').value,who:w,ts:Date.now()});localStorage.setItem('cm_feedback',JSON.stringify(l));toast('Sent to your teacher: '+f.dataset.f);return}

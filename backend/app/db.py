@@ -4,7 +4,7 @@ MySQL (Workbench) for real work, or a local SQLite file if DATABASE_URL is empty
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import get_settings
@@ -114,6 +114,53 @@ class LessonFile(Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(20), default="uploaded")  # uploaded or explained
     explanation: Mapped[str | None] = mapped_column(Text, nullable=True)  # the AI lesson, saved as JSON text
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class LectureAsset(Base):
+    """Saved/downloaded lecture files (PPTX, Lesson Video, Smart Board ZIP) in Admin & Student storage."""
+
+    __tablename__ = "lecture_assets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(10), default="ALL")
+    year: Mapped[str] = mapped_column(String(10), default="ALL")
+    division: Mapped[str] = mapped_column(String(10), default="ALL")
+    subject: Mapped[str] = mapped_column(String(80), default="General")
+    title: Mapped[str] = mapped_column(String(200), default="Lecture")
+    asset_kind: Mapped[str] = mapped_column(String(30), default="pptx")  # pptx | video | slides_zip | board_zip | notes
+    original_name: Mapped[str] = mapped_column(String(255))
+    stored_name: Mapped[str] = mapped_column(String(80))
+    content_type: Mapped[str] = mapped_column(String(120), default="")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False)
+    lecture_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class PublishedLecture(Base):
+    """A full interactive Lecture (slides + video + board) created by Admin and published to Student Dashboard."""
+
+    __tablename__ = "published_lectures"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(10), default="ALL")
+    year: Mapped[str] = mapped_column(String(10), default="ALL")
+    division: Mapped[str] = mapped_column(String(10), default="ALL")
+    subject: Mapped[str] = mapped_column(String(80), default="General")
+    title: Mapped[str] = mapped_column(String(200))
+    source_kind: Mapped[str] = mapped_column(String(30), default="studio_ppt")  # studio_ppt | smartboard
+    summary: Mapped[str] = mapped_column(Text, default="")
+    slides_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pptx_asset_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    video_asset_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    zip_asset_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 

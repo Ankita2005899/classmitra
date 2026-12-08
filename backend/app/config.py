@@ -4,13 +4,14 @@ Secrets such as API keys live ONLY here, on the server. They are never put in
 HTML or JavaScript, because anyone can read those files in the browser.
 """
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    # Reads backend/.env when you run the server from the backend/ folder.
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # Always resolve backend/.env regardless of working directory.
+    model_config = SettingsConfigDict(env_file=str(Path(__file__).resolve().parents[1] / ".env"), extra="ignore")
 
     app_env: str = "development"
     # Websites allowed to call this API from a browser (comma separated).
@@ -25,7 +26,13 @@ class Settings(BaseSettings):
     # Firebase project id (public, not a secret). Needed for Google and GitHub login.
     firebase_project_id: str = ""
     gemini_model: str = "gemini-2.5-flash"  # model that writes the lesson explanation
-    max_upload_mb: int = 25  # biggest file an admin can upload
+    gemini_fallback_models: str = "gemini-2.5-flash,gemini-2.0-flash"
+    cf_account_id: str = ""
+    cf_api_token: str = ""
+    pexels_api_key: str = ""
+    pixabay_api_key: str = ""
+    pollinations_api_key: str = ""
+    max_upload_mb: int = 100  # allows lecture videos/PPTs/board packs up to 100 MB
 
     @property
     def origins(self) -> list[str]:

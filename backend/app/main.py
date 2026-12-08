@@ -11,6 +11,8 @@ from .auth import router as auth_router
 from .config import get_settings
 from .db import Base, engine
 from .files import router as files_router
+from .lectures import router as lectures_router
+from .voice_studio import router as voice_studio_router
 from .data import DEPARTMENTS
 
 settings = get_settings()
@@ -38,6 +40,8 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(files_router)
+app.include_router(lectures_router)
+app.include_router(voice_studio_router)
 
 
 @app.get("/api/health")
@@ -78,7 +82,12 @@ def get_department(dept_id: str):
 # Only these pages and the css/js folders are shared. The rest of the repo,
 # including backend/.env, is never served.
 SITE_DIR = Path(__file__).resolve().parents[2]
-PAGES = {"/": "login.html", "/index.html": "index.html", "/login.html": "login.html", "/student.html": "student.html", "/admin.html": "admin.html", "/studio.html": "studio.html"}
+PAGES = {
+    "/": "login.html", "/index.html": "index.html", "/login.html": "login.html",
+    "/student.html": "student.html", "/admin.html": "admin.html", "/studio.html": "studio.html",
+    "/lecture-studio.html": "lecture-studio.html", "/lecture-studio": "lecture-studio.html",
+    "/smartboard.html": "smartboard.html", "/smartboard": "smartboard.html",
+}
 
 
 def _page(filename: str):
@@ -91,6 +100,7 @@ for _url, _file in PAGES.items():
     if (SITE_DIR / _file).is_file():
         app.add_api_route(_url, _page(_file), methods=["GET"], include_in_schema=False)
 
-for _folder in ("css", "js"):
+(SITE_DIR / "static" / "audio").mkdir(parents=True, exist_ok=True)
+for _folder in ("css", "js", "static"):
     if (SITE_DIR / _folder).is_dir():
         app.mount(f"/{_folder}", StaticFiles(directory=SITE_DIR / _folder), name=_folder)
