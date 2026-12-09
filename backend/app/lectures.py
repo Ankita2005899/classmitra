@@ -14,10 +14,18 @@ from sqlalchemy.orm import Session
 
 from . import auth
 from .config import get_settings
-from .db import Admin, LectureAsset, PublishedLecture, Student, get_db
+from .db import Admin, Base, LectureAsset, PublishedLecture, Student, engine, get_db
 
 router = APIRouter(prefix="/api/lectures", tags=["lectures"])
 LECTURE_DIR = Path(__file__).resolve().parents[1] / "uploads" / "lectures"
+_tables_ready = False
+
+
+def _ensure_tables():
+    global _tables_ready
+    if not _tables_ready:
+        Base.metadata.create_all(bind=engine)
+        _tables_ready = True
 
 
 def _now():
@@ -42,6 +50,7 @@ def _decode_user(authorization: str, token_q: str, db: Session):
 
 
 def current_admin(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> Admin:
+    _ensure_tables()
     role, user = _decode_user(authorization, "", db)
     if role != "admin" or not user:
         raise HTTPException(401, "Please log in as an admin.")
@@ -49,6 +58,7 @@ def current_admin(authorization: str = Header(default=""), db: Session = Depends
 
 
 def current_student(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> Student:
+    _ensure_tables()
     role, user = _decode_user(authorization, "", db)
     if role != "student" or not user:
         raise HTTPException(401, "Please log in as a student.")
