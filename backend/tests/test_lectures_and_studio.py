@@ -161,3 +161,15 @@ def test_run_code_python_endpoint():
     r = client.post("/run_code", json={"language": "python", "code": "print(2 + 3)", "stdin": ""})
     assert r.status_code == 200
     assert r.json()["stdout"].strip() == "5"
+
+
+def test_smart_search_math_table_charts():
+    r = client.get("/smart_search?q=2+table+chart&subject=Mathematics")
+    assert r.status_code == 200
+    d = r.json()
+    assert d["wiki_title"] == "Table of 2"
+    assert len(d["images"]) >= 4
+    titles = " ".join(x["title"] for x in d["images"])
+    assert "Table of 2" in titles
+    assert "Tabler" not in titles and "Victory" not in titles
+

@@ -134,6 +134,11 @@ def api_error_response(e):
     key = get_settings().gemini_api_key.strip()
     if key:
         msg = msg.replace(key, "***")
+    if e.code in (400, 401, 403) and ("API key" in msg or "API_KEY" in msg or e.code == 401):
+        return JSONResponse(
+            {"error": "Invalid GEMINI_API_KEY in backend/.env. Paste a valid Google AI Studio key (starts with AIza...) in backend/.env and restart the server."},
+            status_code=401,
+        )
     if e.code == 429:
         return JSONResponse({"error": "Free limit reached. Wait a minute and try again."}, status_code=429)
     if e.code == 404:
@@ -827,6 +832,44 @@ def smart_format(data: dict = Body(default={})):
         }
 
 
+def _math_table_svgs(num: int) -> list[dict]:
+    """Generate crisp, 100%-accurate SVG multiplication table charts for Mathematics searches."""
+    themes = [
+        ("Table of {n} (Board View)", "#0c1b33", "#152b4f", "#ffd54a", "#eef5ff", "#38bdf8"),
+        ("Table of {n} (Textbook Card)", "#fdfbf7", "#ffffff", "#1f4d4a", "#14212b", "#e8a317"),
+        ("Table of {n} (Grid Chart)", "#161b2e", "#1e2742", "#43d97b", "#f3f6fc", "#ff7a1a"),
+        ("Table of {n} (Flash Sheet)", "#1f162e", "#2b1e42", "#f472b6", "#f8f4ff", "#ffd54a"),
+    ]
+    out = []
+    for idx, (lbl, bg, card, head, ink, acc) in enumerate(themes):
+        rows_svg = []
+        if idx % 2 == 0:
+            for k in range(1, 11):
+                y = 104 + (k - 1) * 44
+                rows_svg.append(f'<rect x="64" y="{y - 26}" width="472" height="36" rx="8" fill="{card}" opacity="0.92"/>')
+                rows_svg.append(f'<text x="150" y="{y}" font-size="24" font-weight="700" fill="{ink}" text-anchor="middle">{num}  ×  {k}</text>')
+                rows_svg.append(f'<text x="300" y="{y}" font-size="24" font-weight="800" fill="{acc}" text-anchor="middle">=</text>')
+                rows_svg.append(f'<text x="440" y="{y}" font-size="26" font-weight="800" fill="{head}" text-anchor="middle">{num * k}</text>')
+        else:
+            for k in range(1, 11):
+                col = 0 if k <= 5 else 1
+                row = (k - 1) % 5
+                bx = 42 + col * 268
+                by = 115 + row * 82
+                rows_svg.append(f'<rect x="{bx}" y="{by}" width="248" height="66" rx="12" fill="{card}" stroke="{acc}" stroke-width="2"/>')
+                rows_svg.append(f'<text x="{bx + 124}" y="{by + 42}" font-size="24" font-weight="800" fill="{ink}" text-anchor="middle">{num} × {k} = <tspan fill="{acc}">{num * k}</tspan></text>')
+        svg = (
+            f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 560" width="600" height="560" font-family="Segoe UI, Arial, sans-serif">'
+            f'<rect width="600" height="560" rx="20" fill="{bg}"/>'
+            f'<rect x="24" y="20" width="552" height="52" rx="12" fill="{acc}" opacity="0.18"/>'
+            f'<text x="300" y="54" font-size="28" font-weight="800" fill="{head}" text-anchor="middle">Multiplication Table of {num}</text>'
+            + "".join(rows_svg) + "</svg>"
+        )
+        uri = "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
+        out.append({"title": lbl.format(n=num), "url": uri, "source": "ClassMitra Math"})
+    return out
+
+
 @router.get("/smart_search")
 def smart_search(q: str = Query(default=""), subject: str = Query(default="General")):
     q, subject = q.strip()[:120], subject.strip()[:60]
@@ -836,15 +879,27 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
     norm_q = re.sub(r"['’]s\b", "", q, flags=re.I)
     norm_q = re.sub(r"[^\w\s-]", " ", norm_q)
     norm_q = re.sub(r"\s+", " ", norm_q).strip()
-    stop_w = {"the", "of", "in", "on", "at", "to", "for", "and", "or", "a", "an", "with", "about"}
-    kws = [w.lower().rstrip("s") for w in norm_q.split() if len(w) > 1 and w.lower() not in stop_w]
+    stop_w = {"the", "of", "in", "on", "at", "to", "for", "and", "or", "a", "an", "with", "about", "by", "from"}
+    raw_kws = [w.lower().rstrip("s") if len(w) > 3 else w.lower() for w in norm_q.split() if w.lower() not in stop_w]
+    kws = list(dict.fromkeys([k for k in raw_kws if k]))
     if not kws:
-        kws = [w.lower() for w in norm_q.split() if w]
+        kws = list(dict.fromkeys(w.lower() for w in norm_q.split() if w))
+
+    wants_map = "map" in kws
+    banned_words = {"tabler", "icon", "icons", "logo", "favicon", "admiralty", "periodic", "album", "song", "stub", "selfie", "portrait"}
+    if wants_map:
+        banned_words |= {"roadway", "wind", "highway", "railway", "metro", "sunset", "sunrise", "bridge", "beach"}
+    banned_active = {b for b in banned_words if b not in kws}
 
     def rel_score(text):
         tl = re.sub(r"[^\w\s]", " ", str(text or "").lower())
-        stems = {w.rstrip("s") for w in tl.split()}
-        return sum(1 for k in kws if k in stems or k in tl)
+        tokens = tl.split()
+        stems = {w.rstrip("s") if len(w) > 3 else w for w in tokens}
+        if any(b in stems or b in tokens for b in banned_active):
+            return -10
+        if wants_map and not ({"map", "drainage", "basin", "geography"} & stems):
+            return -5
+        return sum(1 for k in kws if k in stems or k in tokens)
 
     summary, wiki_title, wiki_url = "", "", ""
     results, seen_urls = [], set()
@@ -855,35 +910,57 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
         seen_urls.add(url)
         results.append({"title": title[:60], "url": url, "source": source})
 
-    try:
-        wapi = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": norm_q, "srlimit": 4, "format": "json"})
-        hits = json.loads(_get(wapi, timeout=8)[0]).get("query", {}).get("search") or []
-        if not hits and subject not in ("General", "English"):
-            wapi2 = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": f"{norm_q} {subject}", "srlimit": 3, "format": "json"})
-            hits = json.loads(_get(wapi2, timeout=8)[0]).get("query", {}).get("search") or []
-        if hits:
-            best = max(hits, key=lambda h: (rel_score(h.get("title")), len(h.get("title", "").split())))
-            wiki_title = best["title"]
-            s_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(wiki_title.replace(" ", "_"))
-            sdata = json.loads(_get(s_url, timeout=8)[0])
-            summary = str(sdata.get("extract") or "").strip()[:360]
-            wiki_url = (sdata.get("content_urls") or {}).get("desktop", {}).get("page", "")
-            thumb = (sdata.get("thumbnail") or {}).get("source")
-            if thumb and rel_score(wiki_title) >= min(2, len(kws)):
-                try:
-                    add_result(wiki_title, _data_uri(*_get(thumb, timeout=10)), "Wikipedia")
-                except Exception:
-                    pass
-    except Exception:
-        pass
+    # Special accurate handling for Mathematics multiplication / times table charts
+    m_tbl = re.search(r"\b(\d{1,2})\s*(?:times|ka|x|\*)?\s*table\b|\btable\s*(?:of\s*)?(\d{1,2})\b", norm_q, re.I)
+    if subject in ("Mathematics", "General") and m_tbl:
+        num = int(m_tbl.group(1) or m_tbl.group(2))
+        if 1 <= num <= 30:
+            summary = f"Multiplication table of {num}: " + ", ".join(f"{num}×{i}={num*i}" for i in range(1, 11))
+            wiki_title = f"Table of {num}"
+            for item in _math_table_svgs(num):
+                add_result(item["title"], item["url"], item["source"])
 
+    # Wikipedia academic search (skip pop-culture/album false hits)
+    pop_noise = re.compile(r"\b(studio album|album by|song by|singer|discography|film|television series|video game)\b", re.I)
+    if not summary:
+        try:
+            search_str = " ".join(kws) if len(kws) >= 2 else norm_q
+            if subject not in ("General", "English") and subject.lower() not in kws:
+                search_str = f"{search_str} {subject}"
+            wapi = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": search_str, "srlimit": 5, "format": "json"})
+            hits = json.loads(_get(wapi, timeout=8)[0]).get("query", {}).get("search") or []
+            for h in sorted(hits, key=lambda x: (rel_score(x.get("title")), len(x.get("title", "").split())), reverse=True):
+                if rel_score(h.get("title")) < 1:
+                    continue
+                cand_title = h["title"]
+                s_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(cand_title.replace(" ", "_"))
+                sdata = json.loads(_get(s_url, timeout=8)[0])
+                ext = str(sdata.get("extract") or "").strip()
+                desc = str(sdata.get("description") or "")
+                if pop_noise.search(ext) or pop_noise.search(desc):
+                    continue
+                wiki_title, summary = cand_title, ext[:360]
+                wiki_url = (sdata.get("content_urls") or {}).get("desktop", {}).get("page", "")
+                thumb = (sdata.get("thumbnail") or {}).get("source")
+                min_wiki_req = len(kws) if wants_map else min(2, len(kws))
+                if thumb and rel_score(wiki_title) >= min_wiki_req:
+                    try:
+                        add_result(wiki_title, _data_uri(*_get(thumb, timeout=10)), "Wikipedia")
+                    except Exception:
+                        pass
+                break
+        except Exception:
+            pass
+
+    # Wikimedia Commons strict scored search (skip for explicit math multiplication table queries)
+    min_req = len(kws) if (wants_map and len(kws) <= 3) else max(2 if len(kws) >= 2 else 1, len(kws) - 1)
     candidates = []
-    search_variants = [norm_q] + ([" ".join(kws)] if len(kws) >= 2 else [])
+    search_variants = ([] if (subject in ("Mathematics", "General") and m_tbl) else ([" ".join(kws)] + ([norm_q] if norm_q.lower() != " ".join(kws) else [])))
     for sq in search_variants:
         try:
             capi = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
                 "action": "query", "generator": "search", "gsrsearch": sq, "gsrnamespace": 6,
-                "gsrlimit": 16, "prop": "imageinfo", "iiprop": "url|mime", "iiurlwidth": 800, "format": "json",
+                "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|mime", "iiurlwidth": 800, "format": "json",
             })
             pages = json.loads(_get(capi, timeout=10)[0]).get("query", {}).get("pages", {})
             for p in pages.values():
@@ -891,7 +968,7 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
                 if ii.get("mime") in ("image/jpeg", "image/png", "image/svg+xml") and ii.get("thumburl"):
                     ftitle = str(p.get("title") or q).removeprefix("File:").rsplit(".", 1)[0]
                     sc = rel_score(ftitle)
-                    if sc >= min(2, len(kws)):
+                    if sc >= min_req:
                         candidates.append((sc, -p.get("index", 99), ftitle, ii["thumburl"]))
         except Exception:
             pass
@@ -908,17 +985,25 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
         except Exception:
             continue
 
-    ai_variants = ["", ", clean educational diagram view", ", detailed high-clarity perspective", ", bright textbook visual", ", realistic educational illustration"]
-    style_hint = "realistic detailed educational photo/map visual" if subject in ("History", "Geography") else "clear colorful 2D educational visual"
+    # Fill up to >=5 accurate visual results using Cloudflare FLUX (or SVG fallback)
+    clean_topic = " ".join(kws) if len(kws) >= 2 else norm_q
+    ai_variants = [
+        "",
+        ", clean educational diagram view",
+        ", textbook illustration perspective",
+        ", high-clarity classroom visual",
+        ", bright crisp educational graphic",
+    ]
+    style_hint = "realistic detailed geographic map or historical visual" if subject in ("History", "Geography") else "clear colorful 2D classroom diagram"
     vi = 0
     while len(results) < 5 and vi < len(ai_variants):
         uri = None
         try:
-            uri = _cloudflare(f"{norm_q} ({subject}), {style_hint}{ai_variants[vi]}, accurate depiction, no blurry artifacts, no watermark")
+            uri = _cloudflare(f"{clean_topic} ({subject}), {style_hint}{ai_variants[vi]}, accurate educational visual, no blurry text, no watermark")
         except Exception:
             if vi == 0:
                 try:
-                    uri = _gemini_svg(f"{norm_q} ({subject})", "2d")
+                    uri = _gemini_svg(f"{clean_topic} ({subject})", "2d")
                 except Exception:
                     uri = None
         if uri:
