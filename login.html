@@ -117,7 +117,7 @@ gh:'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fil
 ms:'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="9.5" height="9.5" fill="#f25022"/><rect x="12.5" y="2" width="9.5" height="9.5" fill="#7fba00"/><rect x="2" y="12.5" width="9.5" height="9.5" fill="#00a4ef"/><rect x="12.5" y="12.5" width="9.5" height="9.5" fill="#ffb900"/></svg>',
 dl:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f4d4a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>'};
 let role='student',mode='login',done=null,who='',step=0;
-const inp=(id,l,t='text',p='',full=false)=>`<label class="fl ${full?'full':''}">${l}<input id="${id}" type="${t}" placeholder="${p}" data-req></label>`;
+const inp=(id,l,t='text',p='',full=false)=>`<label class="fl ${full?'full':''}">${l}<input id="${id}" name="cm_${id}" type="${t}" placeholder="${p}" autocomplete="${t==='password'?'new-password':'off'}" autocapitalize="off" spellcheck="false" data-req></label>`;
 const sel=(id,l,o)=>`<label class="fl"><span>${l}</span><select id="${id}">${o.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
 const social=`<div class="sw">
 <button class="sbtn" data-social="google">${ICON.g}Continue with Google</button>
@@ -158,7 +158,15 @@ function render(){
  ${fields()}<p class="err" id="err" role="alert"></p>
  <button class="go" id="go">${mode==='login'?'Log in':'Create '+role+' account'}</button>
  <p class="sw2">${mode==='login'?'New to ClassMitra? <button data-mode="signup">Create account</button>':'Already have an account? <button data-mode="login">Log in</button>'}</p>`;
+ clearFields();
 }
+function clearFields(){
+ const card=$('#card');if(!card)return;
+ card.querySelectorAll('input').forEach(el=>{if(el.type!=='checkbox'&&el.type!=='radio')el.value='';});
+ setTimeout(()=>{const c=$('#card');if(c)c.querySelectorAll('input').forEach(el=>{if(el.type!=='checkbox'&&el.type!=='radio')el.value='';});},60);
+}
+window.addEventListener('pageshow',clearFields);
+window.addEventListener('DOMContentLoaded',clearFields);
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 document.addEventListener('click',e=>{
  const dl=e.target.closest('a[data-dash]');if(dl)dl.href=role==='student'?'student.html':'admin.html';
