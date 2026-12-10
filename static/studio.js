@@ -278,10 +278,23 @@ $("descimg").onclick = async () => {
 
 /* ---------- one click: file/text -> slides + audio + teacher ---------- */
 async function post(url, obj) {
-  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj) });
-  let d = {}; try { d = await res.json(); } catch (_) {}
-  if (!res.ok) throw new Error(d.error || "Request failed (" + res.status + ")");
-  return d;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(obj) });
+      let d = {}; try { d = await res.json(); } catch (_) {}
+      if (!res.ok) throw new Error(d.error || "Request failed (" + res.status + ")");
+      return d;
+    } catch (e) {
+      lastErr = e;
+      if (attempt < 2 && /fetch|network|reset|refused/i.test(String(e && e.message || e))) {
+        await new Promise((r) => setTimeout(r, 800));
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw new Error(lastErr ? lastErr.message : "Cannot reach server on http://127.0.0.1:8000");
 }
 $("go").addEventListener("click", async () => {
   const msg = $("msg"); msg.className = "";
