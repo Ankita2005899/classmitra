@@ -221,3 +221,81 @@ def test_cloudflare_fallback_helper(monkeypatch):
     monkeypatch.setattr(files, "get_settings", fake_settings)
     monkeypatch.setattr(voice_studio, "_cloudflare_llm", lambda *a, **kw: voice_studio._LLMResp(json.dumps({"title": "Notes", "sections": []})))
     assert json.loads(files.call_gemini("Summarize notes"))["title"] == "Notes"
+
+
+def test_whisperflow_and_smartboard_noise_filter(monkeypatch):
+    from app import voice_studio
+
+    r_sb = client.get("/smartboard.html")
+    assert r_sb.status_code == 200 and 'id="micEngine"' in r_sb.text and "whisperflow" in r_sb.text
+    r_js = client.get("/static/smartboard.js")
+    assert r_js.status_code == 200 and "startWhisperFlow" in r_js.text and "encodeWav16k" in r_js.text
+
+    # Non-content classroom chatter must be ignored cleanly (nothing unnecessary added to board)
+    r_chatter = client.post(
+        "/smart_format",
+        json={"speech": "Hello students, can you hear me?", "subject": "General", "current_topic": ""},
+    )
+    assert r_chatter.status_code == 200
+    assert r_chatter.json()["ignore"] is True
+    assert r_chatter.json()["points"] == []
+
+    # Whisper hallucination filter ("Thank you." with low VAD)
+    monkeypatch.setattr(
+        voice_studio,
+        "_transcribe_whisperflow",
+        lambda raw, **kw: ("Thank you.", {"model": "test", "duration_after_vad": 0.05}),
+    )
+    r_sil = client.post(
+        "/whisperflow",
+        data={"subject": "Mathematics", "lang": "en-IN", "current_topic": "", "smart": "true"},
+        files={"audio": ("chunk.wav", io.BytesIO(b"RIFF" + b"\x00" * 1024), "audio/wav")},
+    )
+    assert r_sil.status_code == 200
+    assert r_sil.json()["ignored"] is True
+    assert r_sil.json()["formatted"] is None
+
+    # Teachable speech via WhisperFlow returns extracted title, subpoints & main detail only
+    monkeypatch.setattr(
+        voice_studio,
+        "_transcribe_whisperflow",
+        lambda raw, **kw: (
+            "Okay let's see today's topic is Binary Search which divides sorted arrays in half with O log n complexity.",
+            {"model": "test", "duration_after_vad": 2.4},
+        ),
+    )
+    monkeypatch.setattr(
+        voice_studio,
+        "gemini_call",
+        lambda **kw: voice_studio._LLMResp(
+            json.dumps(
+                {
+                    "ignore": False,
+                    "talking_about": "Binary Search",
+                    "title": "Binary Search",
+                    "points": [
+                        {"level": "subpoint", "label": "Mechanism", "text": "Divides sorted array in half", "color": "#38bdf8"},
+                        {"level": "subpoint", "label": "Complexity", "text": "Runs in O(log n) time", "color": "#43d97b"},
+                    ],
+                    "definition": "Fast search by halving sorted intervals.",
+                    "formula": "mid = (low + high) / 2",
+                    "important": "Requires sorted input data.",
+                    "image_query": "binary search sorted array",
+                    "image_prompt": "Clean horizontal array blocks showing midpoint split.",
+                    "image_style": "2d",
+                }
+            )
+        ),
+    )
+    r_wf = client.post(
+        "/whisperflow",
+        data={"subject": "DSA / Programming", "lang": "en-IN", "current_topic": "", "smart": "true"},
+        files={"audio": ("chunk.wav", io.BytesIO(b"RIFF" + b"\x00" * 1024), "audio/wav")},
+    )
+    assert r_wf.status_code == 200
+    body = r_wf.json()
+    assert body["ignored"] is False
+    assert body["formatted"]["title"] == "Binary Search"
+    assert len(body["formatted"]["points"]) == 2
+    assert body["formatted"]["formula"] == "mid = (low + high) / 2"
+

@@ -20,7 +20,7 @@ import uuid
 from pathlib import Path
 
 import edge_tts
-from fastapi import APIRouter, Body, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Body, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 from google import genai
 from google.genai import errors, types
@@ -827,6 +827,162 @@ def image(q: str = Query(default=""), p: str = Query(default=""), style: str = Q
     return {"url": uri, "why": "; ".join(why)[:300]}
 
 
+_WHISPER_NOISE_RE = re.compile(
+    r"^(thank\s+you(\s+very\s+much|\s+all)?|thanks(\s+for\s+watching)?|you|bye+|ok(ay)?|um+|uh+|ah+|hmm+|"
+    r"music|applause|silence|subtitles?\s+by.*|amara\.org.*|mbc.*|please\s+subscribe.*)\W*$",
+    re.I,
+)
+_CHATTER_RE = re.compile(
+    r"^(hello+|hi+|hey|good\s+(morning|afternoon|evening)|can\s+you\s+hear\s+me|am\s+i\s+audible|"
+    r"sit\s+down|open\s+your\s+(book|notebook)|wait\s+a\s+(second|minute)|one\s+minute|"
+    r"let'?s\s+start|are\s+you\s+ready|did\s+you\s+understand|any\s+doubt\??|ok(ay)?\s+(then|students|everyone))\W*$",
+    re.I,
+)
+_FILLER_WORDS_RE = re.compile(
+    r"\b(okay|ok|let's see|lets see|now we can start|today's topic|which is related to|and all|basically|"
+    r"you know|so yeah|actually|listen carefully|look at the board|pay attention|all of you)\b",
+    re.I,
+)
+
+
+def _transcribe_whisperflow(audio_bytes: bytes, lang: str = "en-IN", subject: str = "General", current_topic: str = "") -> tuple[str, dict]:
+    """Transcribe classroom speech cleanly (near or far-field) via Cloudflare WhisperFlow models."""
+    s = get_settings()
+    acct, tok = (s.cf_account_id or "").strip(), (s.cf_api_token or "").strip()
+    if not acct or not tok or acct.startswith("paste_") or tok.startswith("paste_"):
+        raise HTTPException(503, "WhisperFlow requires CF_ACCOUNT_ID and CF_API_TOKEN in backend/.env.")
+
+    short_lang = "hi" if str(lang).lower().startswith("hi") else "en"
+    hint = f"Classroom lecture on {subject}."
+    if current_topic:
+        hint += f" Current topic: {current_topic}."
+    hint += " Crisp technical terms, formulas, definitions, and academic keywords."
+
+    b64 = base64.b64encode(audio_bytes).decode("ascii")
+    attempts = [
+        ("@cf/openai/whisper-large-v3-turbo", json.dumps({"audio": b64, "task": "transcribe", "language": short_lang, "initial_prompt": hint[:220]}).encode("utf-8"), "application/json"),
+        ("@cf/openai/whisper", audio_bytes, "application/octet-stream"),
+    ]
+    last_err = None
+    for model, payload, ctype in attempts:
+        req = urllib.request.Request(
+            f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/{model}",
+            data=payload,
+            headers={"Authorization": "Bearer " + tok, "Content-Type": ctype},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=35) as r:
+                res = json.loads(r.read().decode("utf-8"))
+            info = res.get("result") or {}
+            txt = re.sub(r"\s+", " ", str(info.get("text") or "")).strip()
+            meta = info.get("transcription_info") or {}
+            return txt, {"model": model, "duration_after_vad": meta.get("duration_after_vad"), "duration": meta.get("duration")}
+        except Exception as e:
+            last_err = e
+    raise HTTPException(502, f"WhisperFlow transcription error: {str(last_err)[:160]}")
+
+
+def _is_non_content_speech(text: str, meta: dict | None = None) -> bool:
+    clean = re.sub(r"\s+", " ", (text or "")).strip()
+    if not clean or len(clean) < 3:
+        return True
+    if _WHISPER_NOISE_RE.match(clean) or _CHATTER_RE.match(clean):
+        return True
+    vad = (meta or {}).get("duration_after_vad")
+    if isinstance(vad, (int, float)) and vad <= 0.14 and len(clean.split()) <= 3:
+        return True
+    return False
+
+
+def _run_smart_format(speech: str, subject: str = "General", current_topic: str = "") -> dict:
+    """Filter conversational noise and extract ONLY key titles, sub-points, definitions, formulas, and accurate visual cues."""
+    is_real_subj = subject in ("History", "Geography")
+    if _is_non_content_speech(speech):
+        return {
+            "ignore": True, "talking_about": "", "title": "", "points": [],
+            "definition": "", "formula": "", "important": "", "image_query": "", "image_prompt": "",
+            "image_style": "photo" if is_real_subj else "2d",
+        }
+
+    system = (
+        f"You are an ultra-selective Smart TV classroom board assistant. Subject: {subject}. "
+        f"Current active topic on board: {current_topic or 'None yet'}. "
+        "The teacher just spoke aloud (possibly from across the classroom). "
+        "RULE 1 — STRICTLY NO UNNECESSARY TEXT: Strip ALL filler phrases, greetings, mic tests, classroom instructions "
+        "('okay', 'let's see', 'students write this down', 'can you hear me', 'now look here', 'hello', 'thank you', 'basically', 'you know'). "
+        "If the spoken utterance contains ONLY conversational chatter/filler and NO concrete academic title, concept, sub-point, definition, formula, or exam fact, "
+        'return {"ignore": true, "talking_about": "", "title": "", "points": [], "definition": "", "formula": "", "important": "", "image_query": "", "image_prompt": "", "image_style": "2d"}. '
+        "RULE 2 — IMPORTANT TITLES & CONDENSED SUB-POINTS ONLY: "
+        "Set 'title' (2-6 word bold topic heading) ONLY if NO 'Current active topic on board' is set yet, or the teacher explicitly announces a brand-new topic/chapter; otherwise keep 'title' EMPTY (''). "
+        "Set 'talking_about' (2-4 word active concept pill). "
+        "Put ONLY important key sub-points / main details in 'points' (max 3 concise items, each 'text' <= 14 words, telegraphic textbook style, NO conversational sentences!). Give each a sharp 1-2 word 'label' and set 'level' to 'subpoint'. "
+        "RULE 3 — CORE DETAIL: Populate 'definition' (<= 16 words) if a term was defined, 'formula' (clean Unicode symbols like ∂f/∂x, ∫, ∑, √, x², → — NEVER LaTeX backslashes or $) if math/science formula spoken, and 'important' (key exam rule/year/fact) ONLY when directly relevant. Leave unused fields ''. "
+        "RULE 4 — EXACT VISUAL CUE: Provide 'image_query' (3-5 crisp keywords for the specific concept spoken, or '' if no visual needed) and 'image_prompt' (<= 25 words, concrete visual scene, zero text/labels inside image) ONLY when a concrete visual helps explain the concept. "
+        f"Set 'image_style' to '{'photo' if is_real_subj else '2d'}'. "
+        'Return ONLY JSON: {"ignore":false,"talking_about":"...","title":"...","points":[{"level":"subpoint","label":"...","text":"...","color":"#38bdf8|#ffd54a|#43d97b|#ff9e55|#f472b6"}],'
+        '"definition":"...","formula":"...","important":"...","image_query":"...","image_prompt":"...","image_style":"2d|photo"}.'
+    )
+    try:
+        resp = gemini_call(contents=json.dumps({"subject": subject, "current_topic": current_topic, "speech": speech}),
+                           config=types.GenerateContentConfig(system_instruction=system, max_output_tokens=1600, response_mime_type="application/json"))
+        d = json.loads((resp.text or "").strip().removeprefix("```json").removesuffix("```").strip())
+        if d.get("ignore"):
+            return {
+                "ignore": True, "talking_about": "", "title": "", "points": [],
+                "definition": "", "formula": "", "important": "", "image_query": "", "image_prompt": "",
+                "image_style": "photo" if is_real_subj else "2d",
+            }
+        pts = []
+        for p in (d.get("points") or [])[:4]:
+            if isinstance(p, dict) and str(p.get("text") or "").strip():
+                pts.append({
+                    "level": "subpoint" if p.get("level") != "common" else "common",
+                    "label": str(p.get("label") or "").strip()[:24],
+                    "text": str(p.get("text") or "").strip()[:160],
+                    "color": str(p.get("color") or "#38bdf8")[:16],
+                })
+        title_out = str(d.get("title") or "").strip()[:90]
+        defn = str(d.get("definition") or "").strip()[:220]
+        form = str(d.get("formula") or "").strip()[:180]
+        imp = str(d.get("important") or "").strip()[:200]
+        if not title_out and not pts and not defn and not form and not imp:
+            return {
+                "ignore": True, "talking_about": "", "title": "", "points": [],
+                "definition": "", "formula": "", "important": "", "image_query": "", "image_prompt": "",
+                "image_style": "photo" if is_real_subj else "2d",
+            }
+        return {
+            "ignore": False,
+            "talking_about": str(d.get("talking_about") or "").strip()[:60],
+            "title": title_out,
+            "points": pts,
+            "definition": defn,
+            "formula": form,
+            "important": imp,
+            "image_query": str(d.get("image_query") or "").strip()[:80],
+            "image_prompt": str(d.get("image_prompt") or "").strip()[:240],
+            "image_style": "photo" if d.get("image_style") == "photo" else "2d",
+        }
+    except Exception:
+        cleaned = _FILLER_WORDS_RE.sub("", speech)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.!?")
+        if _is_non_content_speech(cleaned) or len(cleaned.split()) < 2:
+            return {
+                "ignore": True, "talking_about": "", "title": "", "points": [],
+                "definition": "", "formula": "", "important": "", "image_query": "", "image_prompt": "",
+                "image_style": "photo" if is_real_subj else "2d",
+            }
+        return {
+            "ignore": False,
+            "talking_about": current_topic or subject,
+            "title": "" if current_topic else " ".join(cleaned.split()[:5]),
+            "points": [{"level": "subpoint", "label": "Key Point", "text": cleaned[:160], "color": "#38bdf8"}],
+            "definition": "", "formula": "", "important": "",
+            "image_query": cleaned[:60], "image_prompt": cleaned[:180],
+            "image_style": "photo" if is_real_subj else "2d",
+        }
+
+
 @router.post("/smart_format")
 def smart_format(data: dict = Body(default={})):
     speech = str(data.get("speech") or "").strip()[:2000]
@@ -834,59 +990,34 @@ def smart_format(data: dict = Body(default={})):
     current_topic = str(data.get("current_topic") or "").strip()[:120]
     if not speech:
         return JSONResponse({"error": "No speech text received."}, status_code=400)
-    is_real_subj = subject in ("History", "Geography")
-    system = (
-        f"You are an intelligent Smart TV classroom board assistant. Current selected subject: {subject}. "
-        f"Current active topic on board: {current_topic or 'None yet'}. "
-        "The teacher just spoke aloud. Remove ALL filler phrases ('okay let's see', 'now we can start', 'which is related to', 'and all', 'basically', 'you know', 'so yeah'). "
-        "Identify the exact hierarchy of what was said: "
-        "1) If NO 'Current active topic on board' is set yet, set 'title' (bold heading) and 'talking_about' (2-4 words). "
-        "If 'Current active topic on board' IS ALREADY set and the teacher is continuing or elaborating on the SAME lesson, keep 'title' EMPTY ('') and keep adding to the same topic (set 'talking_about' to the specific detail or topic). Only set a new 'title' if the teacher explicitly says they are switching to a completely unrelated new chapter/topic. "
-        "2) Classify each extracted point in 'points' with a 'level': "
-        "'subpoint' (a key sub-topic, feature, property, type, or step under the main topic — give it a colorful 1-2 word 'label') OR "
-        "'common' (a general supporting detail, ordinary explanation, or everyday example line). "
-        "3) If a technical/math/history term is mentioned, fill 'definition' (1-line meaning), 'formula' (clean Unicode symbols like ∂f/∂x, ∫, ∑, √, x², → — NEVER LaTeX backslashes or $), and 'important' (key exam fact/year/complexity). "
-        "4) ALWAYS provide 'image_query' (3-5 crisp English keywords matching the EXACT specific object, place, event, or concept in the latest sentence just spoken — NEVER a broad generic topic!) and "
-        "'image_prompt' (ONE English sentence, max 30 words, describing ONE simple, clean, uncluttered visual scene depicting THAT EXACT specific detail spoken right now, with concrete objects, natural setting, and accurate anatomy — "
-        "matching PPT slide image quality. Literally show that specific detail, NEVER metaphors or puns, and NEVER include signs, banners, labels, letters, words, numbers, or text in the picture). "
-        f"Set 'image_style' to '{'photo' if is_real_subj else '2d'}'. "
-        'Return ONLY JSON: {"talking_about":"...","title":"...","points":[{"level":"subpoint|common","label":"...","text":"...","color":"#38bdf8|#ffd54a|#43d97b|#ff9e55|#f472b6"}],'
-        '"definition":"...","formula":"...","important":"...","image_query":"...","image_prompt":"...","image_style":"2d|photo"}.'
-    )
-    try:
-        resp = gemini_call(contents=json.dumps({"subject": subject, "current_topic": current_topic, "speech": speech}),
-                           config=types.GenerateContentConfig(system_instruction=system, max_output_tokens=2048, response_mime_type="application/json"))
-        d = json.loads((resp.text or "").strip().removeprefix("```json").removesuffix("```").strip())
-        pts = []
-        for p in (d.get("points") or []):
-            if isinstance(p, dict) and str(p.get("text") or "").strip():
-                pts.append({
-                    "level": "common" if p.get("level") == "common" else "subpoint",
-                    "label": str(p.get("label") or "").strip()[:24],
-                    "text": str(p.get("text") or "").strip()[:220],
-                    "color": str(p.get("color") or "#38bdf8")[:16],
-                })
-        return {
-            "talking_about": str(d.get("talking_about") or "").strip()[:60],
-            "title": str(d.get("title") or "").strip()[:90],
-            "points": pts[:5],
-            "definition": str(d.get("definition") or "").strip()[:240],
-            "formula": str(d.get("formula") or "").strip()[:180],
-            "important": str(d.get("important") or "").strip()[:220],
-            "image_query": str(d.get("image_query") or "").strip()[:80],
-            "image_prompt": str(d.get("image_prompt") or "").strip()[:240],
-            "image_style": "photo" if d.get("image_style") == "photo" else "2d",
-        }
-    except Exception:
-        cleaned = re.sub(r"\b(okay|ok|let's see|lets see|now we can start|today's topic|which is related to|and all|basically|you know|so yeah)\b", "", speech, flags=re.I)
-        cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.")
-        return {
-            "talking_about": current_topic or subject, "title": "",
-            "points": [{"level": "common", "label": "", "text": cleaned or speech, "color": "#38bdf8"}],
-            "definition": "", "formula": "", "important": "",
-            "image_query": cleaned[:60], "image_prompt": cleaned[:180],
-            "image_style": "photo" if is_real_subj else "2d",
-        }
+    return _run_smart_format(speech, subject, current_topic)
+
+
+@router.post("/whisperflow")
+async def whisperflow_transcribe(
+    audio: UploadFile = File(...),
+    subject: str = Form("General"),
+    lang: str = Form("en-IN"),
+    current_topic: str = Form(""),
+    smart: bool = Form(True),
+):
+    raw = await audio.read()
+    if len(raw) < 600 or len(raw) > 8_000_000:
+        return {"transcript": "", "ignored": True, "formatted": None, "engine": "whisperflow"}
+
+    transcript, meta = _transcribe_whisperflow(raw, lang=lang, subject=subject, current_topic=current_topic)
+    if _is_non_content_speech(transcript, meta):
+        return {"transcript": transcript, "ignored": True, "formatted": None, "engine": "whisperflow", "meta": meta}
+
+    formatted = _run_smart_format(transcript, subject=subject, current_topic=current_topic) if smart else None
+    ignored = bool(formatted and formatted.get("ignore"))
+    return {
+        "transcript": transcript,
+        "ignored": ignored,
+        "formatted": None if ignored else formatted,
+        "engine": "whisperflow",
+        "meta": meta,
+    }
 
 
 def _math_table_svgs(num: int) -> list[dict]:

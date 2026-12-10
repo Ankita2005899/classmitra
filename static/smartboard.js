@@ -455,6 +455,54 @@ $("editTxtBtn").onclick = () => {
   statusEl.textContent = textEditMode ? "Text edit mode — click any title or note to type" : "Pencil draw mode";
 };
 
+function applyFormattedResult(d) {
+  if (!d || d.ignore) {
+    statusEl.textContent = "Listening… filtered non-topic speech (no clutter shown)";
+    return false;
+  }
+  if (d.talking_about) {
+    pages[curIdx].talkingAbout = d.talking_about;
+    $("tvTopicName").textContent = d.talking_about;
+    $("tvTopicPill").hidden = false;
+  }
+  if (d.title && !pages[curIdx].title) {
+    pages[curIdx].title = d.title;
+    titleEl.textContent = d.title;
+  }
+  const toAdd = [];
+  (d.points || []).forEach((pt) => toAdd.push({ kind: pt.level === "common" ? "common" : "subpoint", label: pt.label, text: pt.text, color: pt.color || "#38bdf8" }));
+  if (d.definition) toAdd.push({ kind: "def", label: "Definition", text: d.definition, color: "#43d97b" });
+  if (d.formula) toAdd.push({ kind: "formula", label: "Formula", text: d.formula, color: "#f472b6" });
+  if (d.important) toAdd.push({ kind: "imp", label: "Key Fact", text: d.important, color: "#ff7a1a" });
+
+  for (const item of toAdd) {
+    pages[curIdx].cards.push(item);
+    renderCards(pages[curIdx]);
+    ensureSpaceOrNewPage();
+  }
+  renderCards(pages[curIdx]);
+  saveCurrentPage();
+
+  if (d.image_prompt || d.image_query) {
+    const style = d.image_style === "photo" ? "photo" : "2d";
+    const targetIdx = curIdx;
+    statusEl.textContent = `Generating visual for "${d.image_query || d.talking_about || "topic"}"…`;
+    fetch(`/image?style=${style}&exact=1&n=${targetIdx}&q=${encodeURIComponent(d.image_query || d.talking_about || "")}&p=${encodeURIComponent(d.image_prompt || d.image_query || "")}`)
+      .then((res) => res.json())
+      .then((img) => {
+        if (!img.url) return;
+        pages[targetIdx].diagramSrc = img.url;
+        pages[targetIdx].diagramCap = d.image_query || d.talking_about || "";
+        if (targetIdx === curIdx) insertVisualOnSlide(img.url, pages[targetIdx].diagramCap);
+        else saveToStorage({ title: pages[targetIdx].diagramCap, url: img.url });
+      })
+      .catch(() => {});
+  } else {
+    statusEl.textContent = "Smart Board updated with key titles & sub-points";
+  }
+  return true;
+}
+
 async function applySmartSpeech(speech) {
   const subject = $("subjectSelect").value;
   if (!smartNotes) {
@@ -463,7 +511,7 @@ async function applySmartSpeech(speech) {
     saveCurrentPage();
     return;
   }
-  statusEl.textContent = `Understanding "${speech.slice(0, 42)}…" (${subject})…`;
+  statusEl.textContent = `Extracting key points (${subject})…`;
   try {
     const r = await fetch("/smart_format", {
       method: "POST",
@@ -472,64 +520,181 @@ async function applySmartSpeech(speech) {
     });
     const d = await r.json();
     if (!r.ok) throw new Error(d.error || "Format failed");
-    if (d.talking_about) {
-      pages[curIdx].talkingAbout = d.talking_about;
-      $("tvTopicName").textContent = d.talking_about;
-      $("tvTopicPill").hidden = false;
-    }
-    if (d.title && !pages[curIdx].title) {
-      pages[curIdx].title = d.title;
-      titleEl.textContent = d.title;
-    }
-    const toAdd = [];
-    (d.points || []).forEach((pt) => toAdd.push({ kind: pt.level === "common" ? "common" : "subpoint", label: pt.label, text: pt.text, color: pt.color || "#38bdf8" }));
-    if (d.definition) toAdd.push({ kind: "def", label: "Definition", text: d.definition, color: "#43d97b" });
-    if (d.formula) toAdd.push({ kind: "formula", label: "Formula", text: d.formula, color: "#f472b6" });
-    if (d.important) toAdd.push({ kind: "imp", label: "Key Fact", text: d.important, color: "#ff7a1a" });
-
-    for (const item of toAdd) {
-      pages[curIdx].cards.push(item);
-      renderCards(pages[curIdx]);
-      ensureSpaceOrNewPage();
-    }
-    renderCards(pages[curIdx]);
-
-    if (d.image_prompt || d.image_query) {
-      const style = d.image_style === "photo" ? "photo" : "2d";
-      const targetIdx = curIdx;
-      statusEl.textContent = `Generating exact visual for "${d.image_query || d.talking_about || "topic"}"…`;
-      fetch(`/image?style=${style}&exact=1&n=${targetIdx}&q=${encodeURIComponent(d.image_query || d.talking_about || "")}&p=${encodeURIComponent(d.image_prompt || d.image_query || "")}`)
-        .then((res) => res.json())
-        .then((img) => {
-          if (!img.url) return;
-          pages[targetIdx].diagramSrc = img.url;
-          pages[targetIdx].diagramCap = d.image_query || d.talking_about || "";
-          if (targetIdx === curIdx) insertVisualOnSlide(img.url, pages[targetIdx].diagramCap);
-          else saveToStorage({ title: pages[targetIdx].diagramCap, url: img.url });
-        })
-        .catch(() => {});
-    } else {
-      statusEl.textContent = "Listening… organized title & sub-points on board";
-    }
+    applyFormattedResult(d);
   } catch (e) {
-    const cur = manualEl.textContent.trim();
-    manualEl.textContent = (cur ? cur + " " : "") + speech;
-    saveCurrentPage();
+    statusEl.textContent = "Listening… could not structure speech right now";
   }
 }
 
+/* ================= Dual Mic Engine: WhisperFlow Far-Field VAD + Browser Speech ================= */
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false;
+let wfStream = null, wfCtx = null, wfProc = null, wfSpeaking = false;
+
+function encodeWav16k(floatSamples, inputRate) {
+  const targetRate = 16000;
+  const ratio = Math.max(1, inputRate / targetRate);
+  const outLen = Math.max(1, Math.floor(floatSamples.length / ratio));
+  const buf = new ArrayBuffer(44 + outLen * 2);
+  const dv = new DataView(buf);
+  const wr = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+  wr(0, "RIFF"); dv.setUint32(4, 36 + outLen * 2, true); wr(8, "WAVE");
+  wr(12, "fmt "); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+  dv.setUint32(24, targetRate, true); dv.setUint32(28, targetRate * 2, true);
+  dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+  wr(36, "data"); dv.setUint32(40, outLen * 2, true);
+  for (let i = 0; i < outLen; i++) {
+    const s = Math.max(-1, Math.min(1, floatSamples[Math.floor(i * ratio)] || 0));
+    dv.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+function stopWhisperFlow() {
+  wfSpeaking = false;
+  if (wfProc) { try { wfProc.disconnect(); wfProc.onaudioprocess = null; } catch (_) {} wfProc = null; }
+  if (wfCtx) { try { wfCtx.close(); } catch (_) {} wfCtx = null; }
+  if (wfStream) { try { wfStream.getTracks().forEach((t) => t.stop()); } catch (_) {} wfStream = null; }
+}
+
 function stopMic() {
   listening = false;
+  stopWhisperFlow();
   if (rec) { try { rec.onend = null; rec.stop(); } catch (_) {} rec = null; }
   $("micBtn").classList.remove("listening");
   $("tvLed").classList.remove("rec");
   interimEl.hidden = true;
   statusEl.textContent = "Mic stopped";
 }
-function startMic() {
-  if (!SpeechRec) { statusEl.textContent = "Speech recognition requires Chrome or Edge. Click ⌨️ Type to write."; return; }
+
+async function uploadWhisperChunk(floatSamples, sampleRate) {
+  const wav = encodeWav16k(floatSamples, sampleRate);
+  const subject = $("subjectSelect").value;
+  const lang = $("micLang").value;
+  const fd = new FormData();
+  fd.append("audio", wav, "speech.wav");
+  fd.append("subject", subject);
+  fd.append("lang", lang);
+  fd.append("current_topic", pages[curIdx].talkingAbout || pages[curIdx].title || "");
+  fd.append("smart", smartNotes ? "true" : "false");
+  statusEl.textContent = "🌊 WhisperFlow transcribing & filtering key points…";
+  try {
+    const r = await fetch("/whisperflow", { method: "POST", body: fd });
+    if (r.status === 503) {
+      statusEl.textContent = "WhisperFlow cloud key unavailable — switching to Browser Mic";
+      $("micEngine").value = "browser";
+      if (listening) { stopMic(); startBrowserMic(); }
+      return;
+    }
+    const d = await r.json();
+    if (!r.ok) { statusEl.textContent = d.detail || "WhisperFlow busy — listening…"; return; }
+    if (d.ignored) {
+      statusEl.textContent = "🌊 Listening… skipped filler/noise";
+      return;
+    }
+    if (!smartNotes && d.transcript) {
+      const cur = manualEl.textContent.trim();
+      manualEl.textContent = (cur ? cur + " " : "") + d.transcript;
+      saveCurrentPage();
+      return;
+    }
+    if (d.formatted) applyFormattedResult(d.formatted);
+  } catch (e) {
+    statusEl.textContent = "WhisperFlow connection error — still listening…";
+  }
+}
+
+async function startWhisperFlow() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return startBrowserMic();
+  }
+  try {
+    wfStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+    });
+  } catch (err) {
+    statusEl.textContent = "Microphone permission blocked.";
+    stopMic();
+    return;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  wfCtx = new AC();
+  const src = wfCtx.createMediaStreamSource(wfStream);
+  // Far-field speech chain: cut room/AC rumble (<95 Hz), compress & amplify distant voices
+  const hp = wfCtx.createBiquadFilter();
+  hp.type = "highpass";
+  hp.frequency.value = 95;
+  const comp = wfCtx.createDynamicsCompressor();
+  comp.threshold.value = -38;
+  comp.knee.value = 24;
+  comp.ratio.value = 8;
+  comp.attack.value = 0.003;
+  comp.release.value = 0.2;
+  const gain = wfCtx.createGain();
+  gain.gain.value = 1.65;
+  wfProc = wfCtx.createScriptProcessor(2048, 1, 1);
+
+  src.connect(hp); hp.connect(comp); comp.connect(gain); gain.connect(wfProc); wfProc.connect(wfCtx.destination);
+
+  listening = true;
+  $("micBtn").classList.add("listening");
+  $("tvLed").classList.add("rec");
+  statusEl.textContent = "🌊 WhisperFlow active (works near or far) — speak your topic naturally";
+
+  const sr = wfCtx.sampleRate || 48000;
+  const preRollMax = Math.floor(sr * 0.6);
+  let preRoll = new Float32Array(0);
+  let recChunks = [], recLen = 0, silenceMs = 0, noiseFloor = 0.006;
+
+  const mergeFloat = (chunks, total) => {
+    const out = new Float32Array(total);
+    let off = 0;
+    for (const c of chunks) { out.set(c, off); off += c.length; }
+    return out;
+  };
+
+  wfProc.onaudioprocess = (ev) => {
+    if (!listening) return;
+    const ch = ev.inputBuffer.getChannelData(0);
+    const frame = new Float32Array(ch.length);
+    let sum = 0;
+    for (let i = 0; i < ch.length; i++) { const v = ch[i]; frame[i] = v; sum += v * v; }
+    const rms = Math.sqrt(sum / frame.length);
+    const frameMs = (frame.length / sr) * 1000;
+    const thresh = Math.max(0.013, noiseFloor * 2.35);
+
+    if (!wfSpeaking) {
+      noiseFloor = noiseFloor * 0.96 + Math.min(rms, 0.03) * 0.04;
+      const comb = new Float32Array(Math.min(preRollMax, preRoll.length + frame.length));
+      const keep = comb.length - frame.length;
+      if (keep > 0) comb.set(preRoll.subarray(Math.max(0, preRoll.length - keep)), 0);
+      comb.set(frame, Math.max(0, keep));
+      preRoll = comb;
+
+      if (rms >= thresh) {
+        wfSpeaking = true;
+        recChunks = [preRoll, frame];
+        recLen = preRoll.length + frame.length;
+        silenceMs = 0;
+        interimEl.textContent = "🌊 WhisperFlow hearing voice…";
+        interimEl.hidden = false;
+      }
+    } else {
+      recChunks.push(frame);
+      recLen += frame.length;
+      silenceMs = rms >= thresh * 0.72 ? 0 : silenceMs + frameMs;
+      if (silenceMs >= 850 || recLen >= sr * 11.5) {
+        const samples = mergeFloat(recChunks, recLen);
+        wfSpeaking = false; recChunks = []; recLen = 0; silenceMs = 0; preRoll = new Float32Array(0);
+        interimEl.hidden = true;
+        if (samples.length >= sr * 0.45) uploadWhisperChunk(samples, sr);
+      }
+    }
+  };
+}
+
+function startBrowserMic() {
+  if (!SpeechRec) { statusEl.textContent = "Speech recognition requires Chrome or Edge. Use 🌊 WhisperFlow or ⌨️ Type."; return; }
   rec = new SpeechRec();
   rec.lang = $("micLang").value;
   rec.continuous = true;
@@ -537,16 +702,16 @@ function startMic() {
   listening = true;
   $("micBtn").classList.add("listening");
   $("tvLed").classList.add("rec");
-  statusEl.textContent = "Listening… speak naturally and watch hierarchical notes + accurate visuals appear";
+  statusEl.textContent = "Listening… speak naturally and only key titles & sub-points will appear";
 
   rec.onresult = (ev) => {
-    let interim = "";
+    let anyInterim = false;
     for (let i = ev.resultIndex; i < ev.results.length; i++) {
       const tr = ev.results[i][0].transcript.trim();
       if (ev.results[i].isFinal && tr) applySmartSpeech(tr);
-      else interim += tr + " ";
+      else if (tr) anyInterim = true;
     }
-    if (interim.trim()) { interimEl.textContent = "🎤 " + interim.trim(); interimEl.hidden = false; }
+    if (anyInterim) { interimEl.textContent = "🎙️ Listening…"; interimEl.hidden = false; }
     else interimEl.hidden = true;
   };
   rec.onerror = (ev) => {
@@ -556,8 +721,15 @@ function startMic() {
   rec.onend = () => { if (listening) { try { rec.start(); } catch (_) { stopMic(); } } };
   try { rec.start(); } catch (_) { stopMic(); }
 }
+
+function startMic() {
+  const engine = $("micEngine") ? $("micEngine").value : "whisperflow";
+  if (engine === "whisperflow") startWhisperFlow();
+  else startBrowserMic();
+}
 $("micBtn").onclick = () => (listening ? stopMic() : startMic());
 $("micLang").onchange = () => { if (listening) { stopMic(); startMic(); } };
+if ($("micEngine")) $("micEngine").onchange = () => { if (listening) { stopMic(); startMic(); } };
 
 /* ================= Download All Smart TV Slides (ZIP) & Publish to Storage ================= */
 let savedBoardZipId = null, savedBoardLectureId = null;

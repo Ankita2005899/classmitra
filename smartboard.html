@@ -35,6 +35,10 @@
         <option value="en-US">English (US)</option>
         <option value="hi-IN">हिन्दी (Hindi)</option>
       </select>
+      <select id="micEngine" aria-label="Speech recognition engine" title="WhisperFlow AI (works from any distance) or Browser Mic">
+        <option value="whisperflow" selected>🌊 WhisperFlow (Any Distance)</option>
+        <option value="browser">🎙️ Browser Mic (Fast)</option>
+      </select>
       <button id="micBtn" type="button" class="sb-btn sb-mic"><span class="mic-dot"></span>🎤 Mic</button>
       <button id="visualBtn" type="button" class="sb-btn sb-vis">🗂️ Visual Storage</button>
       <button id="codeBtn" type="button" class="sb-btn sb-code" hidden>💻 Code</button>
@@ -105,7 +109,7 @@
           <div id="tvContent" class="tv-content">
             <h2 id="tvTitle" class="tv-title" contenteditable="true" data-placeholder="Speak a topic or use Visual Storage…"></h2>
             <div id="tvCards" class="tv-cards"></div>
-            <div id="tvManualText" class="tv-manual" contenteditable="true" spellcheck="false" data-placeholder="Click 🎤 Mic to speak or ⌨️ Type to write directly on the Smart TV…"></div>
+            <div id="tvManualText" class="tv-manual" contenteditable="true" spellcheck="false" data-placeholder="Speak using 🎤 Mic (only important titles, sub-points &amp; key details appear automatically) or click ⌨️ Type…"></div>
           </div>
           <div id="tvDiagramWrap" class="tv-diagram-wrap" hidden>
             <img id="tvDiagramImg" alt="Concept visual" title="Click image to show Delete option">
