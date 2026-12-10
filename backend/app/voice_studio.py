@@ -719,12 +719,76 @@ def _gemini_svg(desc, style):
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode("ascii")
 
 
+_MEDIA_NOISE = {
+    "image", "images", "photo", "photos", "picture", "pictures", "pic", "pics",
+    "hd", "png", "jpg", "jpeg", "wallpaper", "visual", "visuals", "the", "of",
+    "in", "on", "at", "to", "for", "and", "or", "a", "an", "with", "about", "by", "from",
+}
+_GENERIC_LOC_WORDS = {"state", "country", "city", "town", "district", "region", "province"}
+_OFFTOPIC_WORDS = {
+    "election", "legislative", "assembly", "census", "constituency", "tabler", "icon",
+    "icons", "logo", "favicon", "admiralty", "periodic", "album", "song", "stub",
+    "selfie", "portrait", "signature", "seal", "emblem", "coat", "war", "anglo",
+    "tiefenthaler", "old man", "woman",
+}
+
+
+def _series_key(title: str) -> str:
+    """Collapse numbered/Roman-numeral photo series (e.g. '... Bihar, I', '... II') into one unique key."""
+    s = re.sub(r"\.[a-z0-9]{2,5}$", "", str(title or ""), flags=re.I)
+    s = re.sub(r"[,(\[\-_]+\s*(?:I|II|III|IV|V|VI|VII|VIII|IX|X|\d{1,3})\s*[)\]]*\s*$", "", s, flags=re.I)
+    words = [w.lower() for w in re.findall(r"[a-zA-Z0-9]+", s) if w.lower() not in _MEDIA_NOISE]
+    return " ".join(words[:5])
+
+
+def _clean_search_kws(q: str) -> tuple[str, list[str], bool]:
+    norm_q = re.sub(r"['’]s\b", "", q, flags=re.I)
+    norm_q = re.sub(r"[^\w\s-]", " ", norm_q)
+    norm_q = re.sub(r"\s+", " ", norm_q).strip()
+    kws = list(dict.fromkeys(
+        (w.lower().rstrip("s") if len(w) > 3 else w.lower())
+        for w in norm_q.split()
+        if w.lower() not in _MEDIA_NOISE
+    ))
+    if not kws:
+        kws = list(dict.fromkeys(w.lower() for w in norm_q.split() if w))
+    wants_map = "map" in kws
+    return norm_q, kws, wants_map
+
+
 def _commons(q):
+    _, kws, wants_map = _clean_search_kws(q)
+    core_kws = [k for k in kws if k not in _GENERIC_LOC_WORDS] or kws
+    search_q = " ".join(kws[:5]) or q
+
+    # Prefer canonical Wikipedia hero thumbnail when no specific Commons series query dominates
+    if not wants_map and core_kws:
+        try:
+            wapi = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+                "action": "query", "list": "search", "srsearch": " ".join(core_kws[:4]), "srlimit": 4, "format": "json"
+            })
+            hits = json.loads(_get(wapi, timeout=8)[0]).get("query", {}).get("search") or []
+            for h in hits:
+                tl = h.get("title", "").lower()
+                if any(b in tl.split() for b in _OFFTOPIC_WORDS if b not in kws):
+                    continue
+                if any(k in tl for k in core_kws):
+                    s_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(h["title"].replace(" ", "_"))
+                    sdata = json.loads(_get(s_url, timeout=8)[0])
+                    thumb = (sdata.get("thumbnail") or {}).get("source")
+                    if thumb and not thumb.lower().endswith(".svg"):
+                        return _data_uri(*_get(thumb, timeout=12))
+        except Exception:
+            pass
+
     url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
-        "action": "query", "generator": "search", "gsrsearch": q, "gsrnamespace": 6,
-        "gsrlimit": 8, "prop": "imageinfo", "iiprop": "url|mime", "iiurlwidth": 800, "format": "json"})
+        "action": "query", "generator": "search", "gsrsearch": search_q, "gsrnamespace": 6,
+        "gsrlimit": 10, "prop": "imageinfo", "iiprop": "url|mime", "iiurlwidth": 800, "format": "json"})
     pages = json.loads(_get(url, timeout=10)[0]).get("query", {}).get("pages", {})
     for p in sorted(pages.values(), key=lambda x: x.get("index", 99)):
+        ftitle = str(p.get("title") or "").lower()
+        if any(b in ftitle for b in _OFFTOPIC_WORDS if b not in kws):
+            continue
         ii = (p.get("imageinfo") or [{}])[0]
         if ii.get("mime") in ("image/jpeg", "image/png", "image/svg+xml") and ii.get("thumburl"):
             try:
@@ -1064,37 +1128,43 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
     if not q:
         return JSONResponse({"error": "Please enter something to search."}, status_code=400)
 
-    norm_q = re.sub(r"['’]s\b", "", q, flags=re.I)
-    norm_q = re.sub(r"[^\w\s-]", " ", norm_q)
-    norm_q = re.sub(r"\s+", " ", norm_q).strip()
-    stop_w = {"the", "of", "in", "on", "at", "to", "for", "and", "or", "a", "an", "with", "about", "by", "from"}
-    raw_kws = [w.lower().rstrip("s") if len(w) > 3 else w.lower() for w in norm_q.split() if w.lower() not in stop_w]
-    kws = list(dict.fromkeys([k for k in raw_kws if k]))
-    if not kws:
-        kws = list(dict.fromkeys(w.lower() for w in norm_q.split() if w))
+    norm_q, kws, wants_map = _clean_search_kws(q)
+    core_kws = [k for k in kws if k not in _GENERIC_LOC_WORDS] or kws
 
-    wants_map = "map" in kws
-    banned_words = {"tabler", "icon", "icons", "logo", "favicon", "admiralty", "periodic", "album", "song", "stub", "selfie", "portrait"}
+    banned_words = set(_OFFTOPIC_WORDS)
     if wants_map:
         banned_words |= {"roadway", "wind", "highway", "railway", "metro", "sunset", "sunrise", "bridge", "beach"}
     banned_active = {b for b in banned_words if b not in kws}
 
-    def rel_score(text):
+    def rel_score(text, is_wiki_title=False):
         tl = re.sub(r"[^\w\s]", " ", str(text or "").lower())
         tokens = tl.split()
         stems = {w.rstrip("s") if len(w) > 3 else w for w in tokens}
-        if any(b in stems or b in tokens for b in banned_active):
-            return -10
-        if wants_map and not ({"map", "drainage", "basin", "geography"} & stems):
+        if any(b in tl or b in stems or b in tokens for b in banned_active):
+            return -15
+        if is_wiki_title:
+            hits = sum(2 if k in stems or k in tokens else 0 for k in core_kws)
+            # Prefer exact canonical title matches over verbose sub-topic/year pages
+            exact_bonus = 3 if stems <= set(kws) or len(tokens) <= len(core_kws) else 0
+            return hits + exact_bonus - max(0, len(tokens) - 4)
+        if wants_map and not ({"map", "drainage", "basin", "geography", "location", "locator", "political"} & stems):
             return -5
-        return sum(1 for k in kws if k in stems or k in tokens)
+        base = sum(1 for k in core_kws if k in stems or k in tokens)
+        if wants_map and "map" in stems:
+            base += 1
+        return base
 
     summary, wiki_title, wiki_url = "", "", ""
-    results, seen_urls = [], set()
+    results, seen_urls, seen_series = [], set(), set()
 
-    def add_result(title, url, source):
+    def add_result(title, url, source, series_id=None):
         if not url or url in seen_urls:
             return
+        sk = series_id if series_id is not None else _series_key(title)
+        if sk and sk in seen_series:
+            return
+        if sk:
+            seen_series.add(sk)
         seen_urls.add(url)
         results.append({"title": title[:60], "url": url, "source": source})
 
@@ -1105,20 +1175,20 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
         if 1 <= num <= 30:
             summary = f"Multiplication table of {num}: " + ", ".join(f"{num}×{i}={num*i}" for i in range(1, 11))
             wiki_title = f"Table of {num}"
-            for item in _math_table_svgs(num):
-                add_result(item["title"], item["url"], item["source"])
+            for idx_m, item in enumerate(_math_table_svgs(num)):
+                add_result(item["title"], item["url"], item["source"], series_id=f"math_{num}_{idx_m}")
 
-    # Wikipedia academic search (skip pop-culture/album false hits)
-    pop_noise = re.compile(r"\b(studio album|album by|song by|singer|discography|film|television series|video game)\b", re.I)
+    # Wikipedia canonical article lookup + article media-list diverse images
+    pop_noise = re.compile(r"\b(studio album|album by|song by|singer|discography|film|television series|video game|elections? were held)\b", re.I)
     if not summary:
         try:
-            search_str = " ".join(kws) if len(kws) >= 2 else norm_q
-            if subject not in ("General", "English") and subject.lower() not in kws:
+            search_str = " ".join(core_kws[:4]) or norm_q
+            if subject not in ("General", "English") and subject.lower() not in kws and len(core_kws) <= 2:
                 search_str = f"{search_str} {subject}"
-            wapi = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": search_str, "srlimit": 5, "format": "json"})
+            wapi = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({"action": "query", "list": "search", "srsearch": search_str, "srlimit": 6, "format": "json"})
             hits = json.loads(_get(wapi, timeout=8)[0]).get("query", {}).get("search") or []
-            for h in sorted(hits, key=lambda x: (rel_score(x.get("title")), len(x.get("title", "").split())), reverse=True):
-                if rel_score(h.get("title")) < 1:
+            for h in sorted(hits, key=lambda x: rel_score(x.get("title"), is_wiki_title=True), reverse=True):
+                if rel_score(h.get("title"), is_wiki_title=True) < 1:
                     continue
                 cand_title = h["title"]
                 s_url = "https://en.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(cand_title.replace(" ", "_"))
@@ -1130,25 +1200,51 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
                 wiki_title, summary = cand_title, ext[:360]
                 wiki_url = (sdata.get("content_urls") or {}).get("desktop", {}).get("page", "")
                 thumb = (sdata.get("thumbnail") or {}).get("source")
-                min_wiki_req = len(kws) if wants_map else min(2, len(kws))
-                if thumb and rel_score(wiki_title) >= min_wiki_req:
+                if thumb and not any(b in thumb.lower() for b in ("commons-logo", "wikidata", "edit-icon")):
                     try:
-                        add_result(wiki_title, _data_uri(*_get(thumb, timeout=10)), "Wikipedia")
+                        add_result(f"{wiki_title} (Overview)", _data_uri(*_get(thumb, timeout=10)), "Wikipedia", series_id=f"wiki_hero_{wiki_title}")
                     except Exception:
                         pass
+                # Pull up to 4 diverse images curated inside the canonical Wikipedia article itself
+                try:
+                    m_url = "https://en.wikipedia.org/api/rest_v1/page/media-list/" + urllib.parse.quote(cand_title.replace(" ", "_"))
+                    mitems = json.loads(_get(m_url, timeout=8)[0]).get("items") or []
+                    for mi in mitems:
+                        if len(results) >= 4:
+                            break
+                        if mi.get("type") != "image" or not mi.get("srcset"):
+                            continue
+                        mtitle = str(mi.get("title") or "").removeprefix("File:").rsplit(".", 1)[0]
+                        if rel_score(mtitle) < 0:
+                            continue
+                        src = mi["srcset"][-1].get("src") or mi["srcset"][0].get("src") or ""
+                        if src.startswith("//"):
+                            src = "https:" + src
+                        if not src or src.lower().endswith(".svg") and "map" not in mtitle.lower():
+                            continue
+                        cap = ((mi.get("caption") or {}).get("text") or mtitle or wiki_title).strip()
+                        try:
+                            add_result(cap[:60] or wiki_title, _data_uri(*_get(src, timeout=10)), "Wikipedia")
+                        except Exception:
+                            continue
+                except Exception:
+                    pass
                 break
         except Exception:
             pass
 
-    # Wikimedia Commons strict scored search (skip for explicit math multiplication table queries)
-    min_req = len(kws) if (wants_map and len(kws) <= 3) else max(2 if len(kws) >= 2 else 1, len(kws) - 1)
+    # Wikimedia Commons diverse scored search (excluding series duplicates)
+    min_req = len(core_kws) if (wants_map and len(core_kws) <= 3) else max(1, len(core_kws) - 1)
     candidates = []
-    search_variants = ([] if (subject in ("Mathematics", "General") and m_tbl) else ([" ".join(kws)] + ([norm_q] if norm_q.lower() != " ".join(kws) else [])))
-    for sq in search_variants:
+    search_variants = ([] if (subject in ("Mathematics", "General") and m_tbl) else list(dict.fromkeys([
+        " ".join(core_kws),
+        (f"{wiki_title} map" if (wiki_title and wants_map) else wiki_title or " ".join(kws)),
+    ])))
+    for sq in [x for x in search_variants if x]:
         try:
             capi = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
                 "action": "query", "generator": "search", "gsrsearch": sq, "gsrnamespace": 6,
-                "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|mime", "iiurlwidth": 800, "format": "json",
+                "gsrlimit": 24, "prop": "imageinfo", "iiprop": "url|mime", "iiurlwidth": 800, "format": "json",
             })
             pages = json.loads(_get(capi, timeout=10)[0]).get("query", {}).get("pages", {})
             for p in pages.values():
@@ -1161,20 +1257,19 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
         except Exception:
             pass
     candidates.sort(key=lambda x: (x[0], x[1]), reverse=True)
-    seen_titles = set()
     for _, _, ftitle, turl in candidates:
-        if ftitle in seen_titles:
+        sk = _series_key(ftitle)
+        if sk and sk in seen_series:
             continue
-        seen_titles.add(ftitle)
         try:
-            add_result(ftitle, _data_uri(*_get(turl, timeout=10)), "Wikimedia")
+            add_result(ftitle, _data_uri(*_get(turl, timeout=10)), "Wikimedia", series_id=sk)
             if len(results) >= 6:
                 break
         except Exception:
             continue
 
     # Fill up to >=5 accurate visual results using Cloudflare FLUX (or SVG fallback)
-    clean_topic = " ".join(kws) if len(kws) >= 2 else norm_q
+    clean_topic = wiki_title or (" ".join(core_kws) if core_kws else norm_q)
     ai_variants = [
         "",
         ", clean educational diagram view",
@@ -1182,7 +1277,7 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
         ", high-clarity classroom visual",
         ", bright crisp educational graphic",
     ]
-    style_hint = "realistic detailed geographic map or historical visual" if subject in ("History", "Geography") else "clear colorful 2D classroom diagram"
+    style_hint = "realistic detailed geographic map or historical landmark visual" if (subject in ("History", "Geography") or wants_map or wiki_title) else "clear colorful 2D classroom diagram"
     vi = 0
     while len(results) < 5 and vi < len(ai_variants):
         uri = None
@@ -1195,7 +1290,7 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
                 except Exception:
                     uri = None
         if uri:
-            add_result(f"{q} ({vi + 1})", uri, "ClassMitra AI")
+            add_result(f"{clean_topic} ({vi + 1})", uri, "ClassMitra AI", series_id=f"ai_{vi}_{clean_topic}")
         vi += 1
 
     return {

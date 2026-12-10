@@ -299,3 +299,19 @@ def test_whisperflow_and_smartboard_noise_filter(monkeypatch):
     assert len(body["formatted"]["points"]) == 2
     assert body["formatted"]["formula"] == "mid = (low + high) / 2"
 
+
+def test_smart_search_series_deduplication_and_noise_stripping():
+    from app import voice_studio
+
+    norm_q, kws, wants_map = voice_studio._clean_search_kws("india's bihar state image")
+    assert "image" not in kws
+    assert "bihar" in kws and "india" in kws
+    assert wants_map is False
+
+    # Roman-numeral photo series must collapse to one key so 6 identical copies never repeat
+    k1 = voice_studio._series_key("The Great Buddha statue of Bodhgaya in the state of Bihar, I")
+    k2 = voice_studio._series_key("The Great Buddha statue of Bodhgaya in the state of Bihar, II")
+    k3 = voice_studio._series_key("The Great Buddha statue of Bodhgaya in the state of Bihar, VI")
+    assert k1 == k2 == k3
+
+
