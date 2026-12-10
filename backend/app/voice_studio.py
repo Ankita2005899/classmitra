@@ -937,14 +937,14 @@ def _run_smart_format(speech: str, subject: str = "General", current_topic: str 
             if isinstance(p, dict) and str(p.get("text") or "").strip():
                 pts.append({
                     "level": "subpoint" if p.get("level") != "common" else "common",
-                    "label": str(p.get("label") or "").strip()[:24],
-                    "text": str(p.get("text") or "").strip()[:160],
+                    "label": re.sub(r"[*_`]+", "", str(p.get("label") or "")).strip()[:24],
+                    "text": re.sub(r"[*_`]+", "", str(p.get("text") or "")).strip()[:160],
                     "color": str(p.get("color") or "#38bdf8")[:16],
                 })
-        title_out = str(d.get("title") or "").strip()[:90]
-        defn = str(d.get("definition") or "").strip()[:220]
+        title_out = re.sub(r"[*_`#]+", "", str(d.get("title") or "")).strip()[:90]
+        defn = re.sub(r"[*_`]+", "", str(d.get("definition") or "")).strip()[:220]
         form = str(d.get("formula") or "").strip()[:180]
-        imp = str(d.get("important") or "").strip()[:200]
+        imp = re.sub(r"[*_`]+", "", str(d.get("important") or "")).strip()[:200]
         if not title_out and not pts and not defn and not form and not imp:
             return {
                 "ignore": True, "talking_about": "", "title": "", "points": [],
