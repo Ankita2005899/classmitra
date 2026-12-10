@@ -98,6 +98,15 @@ textarea{width:100%;resize:vertical}
 .scard{border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:10px;background:var(--paper)}
 .shd{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
 .spills{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.spill{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:.78rem;font-weight:600}
+.trail-bar{max-width:1320px;margin:14px auto 0;padding:0 24px}.trail-inner{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:9px 14px;font-size:.9rem}
+.trail-step{border:0;background:var(--paper);color:var(--board);font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:.85rem}.trail-step:hover{background:#e4efed}.trail-step.cur{background:var(--board);color:#fff;cursor:default}.trail-sep{color:var(--muted);font-weight:700}
+.prof-wrap{max-width:1320px;margin:14px auto 0;padding:0 24px}.prof-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 24px;display:flex;gap:28px;align-items:center;flex-wrap:wrap}
+.prof-left{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:180px}.prof-name-top{margin:0 0 10px;font:800 1.28rem "Bricolage Grotesque",sans-serif;color:var(--board)}
+.prof-img-box{width:136px;height:136px;border-radius:20px;border:3px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;margin-bottom:10px;box-shadow:0 10px 24px rgba(20,33,43,.12)}
+.prof-img-box img{width:100%;height:100%;object-fit:cover}.prof-init{font:800 2.6rem "Bricolage Grotesque",sans-serif;color:var(--board)}
+.prof-up{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:.8rem;font-weight:700;cursor:pointer}.prof-up input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.prof-info{flex:1;min-width:260px}.prof-role{display:inline-block;background:var(--board);color:#fff;font-size:.76rem;font-weight:800;padding:3px 11px;border-radius:99px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.03em}
+.prof-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:9px 16px;margin-top:6px}.prof-kv{background:var(--paper);border-radius:9px;padding:8px 12px;font-size:.86rem}.prof-kv small{display:block;color:var(--muted);font-size:.74rem}.prof-kv b{color:var(--ink)}
 </style>
 <script src="static/theme.js"></script>
 <script>
@@ -108,7 +117,9 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 </script>
 </head>
 <body>
-<header class="top"><a class="brand" href="admin.html#/"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e8a317"/><path d="M26 13A10 10 0 1 0 26 27" fill="none" stroke="#1f4d4a" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="20" r="3.2" fill="#1f4d4a"/></svg>ClassMitra</a><a class="navbtn go" id="topStudioLink" href="lecture-studio.html">🎬 Lecture Studio (PPT &amp; Video)</a><a class="navbtn mark" id="topBoardLink" href="smartboard.html">📺 Smart TV Board</a><span class="hi" id="hi">Admin dashboard</span><a class="out" href="login.html">Log out</a></header>
+<header class="top"><a class="brand" href="admin.html#/"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e8a317"/><path d="M26 13A10 10 0 1 0 26 27" fill="none" stroke="#1f4d4a" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="20" r="3.2" fill="#1f4d4a"/></svg>ClassMitra</a><a class="navbtn go" id="topStudioLink" href="lecture-studio.html">🎬 Lecture Studio (PPT &amp; Video)</a><a class="navbtn mark" id="topBoardLink" href="smartboard.html">📺 Smart TV Board</a><span class="hi" id="hi">Admin Dashboard</span><a class="out" href="login.html">Log out</a></header>
+<div class="trail-bar"><div class="trail-inner" id="adminNavTrail" aria-label="Admin navigation trail"></div></div>
+<section class="prof-wrap" aria-label="Professor Profile"><div class="prof-card" id="admProfileCard">Loading professor profile…</div></section>
 <main id="app"></main>
 <section class="lwrap" aria-label="Bottom Student Lookup">
   <div class="card" id="stuLookupCard">
@@ -143,8 +154,50 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 const $=s=>document.querySelector(s),J=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},P2=n=>String(n).padStart(2,'0');
 const DEPT=[['COMP','Computer Engineering'],['IT','Information Technology'],['AIDS','AI and Data Science'],['ENTC','Electronics and Telecommunication'],['MECH','Mechanical Engineering'],['CIVIL','Civil Engineering'],['ELEC','Electrical Engineering']];
 const YEAR=[['FE','First Year'],['SE','Second Year'],['TE','Third Year'],['BE','Fourth Year']],DIV=['A','B','C','D'],SUB=[1,2,3,4,5].map(n=>'Subject '+n),SLOT=[[9,10],[10,11],[11,12],[12,13],[14,15]];
-let tab='students',sub=0,day=null,demo='',store={},q='',attSubIdx=0,realStudents=[],subScope='mine',adminSubsData={allocated_subjects:[],submissions:[]},staffData={current_admin:{},staff_list:[],allocations:[]};
-try{const u=J('cm_user',null);if(u&&u.name)$('#hi').textContent='Hi, '+u.name.split(' ')[0]}catch(e){}
+let tab='students',sub=0,day=null,demo='',store={},q='',attSubIdx=0,realStudents=[],subScope='mine',adminSubsData={allocated_subjects:[],submissions:[]},staffData={current_admin:{},staff_list:[],allocations:[]},admProfile=null,admNews=[],trailActions=[];
+try{const u=J('cm_user',null);if(u&&u.name){admProfile={name:u.name};$('#hi').textContent=u.name+' Dashboard'}}catch(e){}
+function admRoot(){return ((admProfile&&admProfile.name)||'Professor')+' Dashboard'}
+function updateAdminTrail(extra){
+  if(extra!==undefined)trailActions=extra;
+  const bx=$('#adminNavTrail');if(!bx)return;
+  const p=path(),dn=DEPT.find(x=>x[0]===p[0]),yn=YEAR.find(x=>x[0]===p[1]);
+  const items=[{label:admRoot(),hash:'#/'}];
+  if(dn)items.push({label:dn[1],hash:'#/'+p[0]});
+  if(yn)items.push({label:yn[1],hash:'#/'+p[0]+'/'+p[1]});
+  if(p.length>2)items.push({label:'Division '+p[2],hash:'#/'+p[0]+'/'+p[1]+'/'+p[2]});
+  if(p.length>2){const tl={'students':'Students & Attendance','subs':'Submissions','staff':'Staff & Subjects','lec':'Lectures','notes':'Notes','act':'Activities','pres':'Presentees','prog':'Progress','msg':'Messages'}[tab]||tab;items.push({label:tl,tabReset:true});}
+  (trailActions||[]).forEach(a=>items.push({label:a}));
+  bx.innerHTML=items.map((it,i)=>{
+    const last=i===items.length-1;
+    return `${i?'<span class="trail-sep">&rsaquo;</span>':''}<button type="button" class="trail-step ${last?'cur':''}" ${it.hash&&!last?`data-thash="${it.hash}"`:''}>${esc(it.label)}</button>`;
+  }).join('');
+}
+function renderAdminProfile(){
+  const card=$('#admProfileCard');if(!card)return;
+  const p=admProfile||{};const name=p.name||'Professor';
+  document.title=name+' Dashboard · ClassMitra';
+  if($('#hi'))$('#hi').textContent=name+' Dashboard';
+  const init=(name.split(/\s+/).map(x=>x[0]).slice(0,2).join('')||'P').toUpperCase();
+  const imgHtml=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:`<span class="prof-init">${esc(init)}</span>`;
+  card.innerHTML=`<div class="prof-left">
+    <h2 class="prof-name-top">${esc(name)}</h2>
+    <div class="prof-img-box">${imgHtml}</div>
+    <label class="prof-up">📷 Upload / Change Photo<input type="file" id="admPhotoInput" accept="image/*" aria-label="Upload professor profile photo"></label>
+  </div>
+  <div class="prof-info">
+    <span class="prof-role">${esc(p.designation||'Professor')} · Admin Portal</span>
+    <div class="prof-grid">
+      <div class="prof-kv"><small>Professor Name</small><b>${esc(name)}</b></div>
+      <div class="prof-kv"><small>Employee ID</small><b>${esc(p.employee_id||'—')}</b></div>
+      <div class="prof-kv"><small>Designation</small><b>${esc(p.designation||'—')}</b></div>
+      <div class="prof-kv"><small>Departments</small><b>${esc(p.departments||'All')}</b></div>
+      <div class="prof-kv"><small>College</small><b>${esc(p.college||'—')}</b></div>
+      <div class="prof-kv"><small>Email</small><b>${esc(p.email||'—')}</b></div>
+      ${p.phone?`<div class="prof-kv"><small>WhatsApp / Phone</small><b>${esc(p.phone)}</b></div>`:''}
+    </div>
+  </div>`;
+  updateAdminTrail();
+}
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)};
 const rng=s=>{let a=0;for(const c of s)a=(a*31+c.charCodeAt(0))>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
 const path=()=>location.hash.replace(/^#\/?/,'').split('/').filter(Boolean),scope=()=>path().join('-')||'ALL';
@@ -156,8 +209,17 @@ function nowHtml(){const n=now(),h=n.getHours()+n.getMinutes()/60;if(n.getDay()=
 let i=SLOT.findIndex(s=>h>=s[0]&&h<s[1]);if(i>=0){const s=SLOT[i];return`<div class="now"><b>${SUB[i]} is going on</b><small>${P2(s[0])}:00 to ${P2(s[1])}:00 · ends in ${Math.round((s[1]-h)*60)} min · ${cnt(n.getDate(),i)} of 60 students present</small><div class="meter"><i style="width:${Math.round((h-s[0])*100)}%"></i></div><div class="msg">Message: ${SUB[i]} lecture started at ${P2(s[0])}:00 and will end at ${P2(s[1])}:00.</div></div>`}
 let last=-1;SLOT.forEach((s,j)=>{if(h>=s[1])last=j});if(last<0)return`<div class="now idle"><b>No lecture right now</b><small>First lecture: ${SUB[0]} at 09:00</small></div>`;
 return`<div class="now done"><b>${SUB[last]} lecture completed</b><small>Ended at ${P2(SLOT[last][1])}:00 · ${cnt(n.getDate(),last)} of 60 students were present</small><div class="msg">Message: ${SUB[last]} lecture is completed at ${P2(SLOT[last][1])}:00. ${SLOT[last+1]?'Next: '+SUB[last+1]+' at '+P2(SLOT[last+1][0])+':00.':'All lectures are done for today.'}</div></div>`}
-function annHtml(){const s=scope(),a=J('cm_announcements',[]).filter(x=>!x.scope||x.scope==='ALL'||(s+'-').startsWith(x.scope+'-')).slice(0,4);
-return`<section class="card"><h2>Announcements</h2><p class="sub">Posting for: <b>${s==='ALL'?'everyone':s.replace(/-/g,' / ')}</b>. Students see it on their dashboard.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><textarea id="at" rows="2" placeholder="Write an announcement" style="flex:1;min-width:200px"></textarea><button class="btn" id="post">Post</button></div><div id="an">${a.map(x=>`<div class="ann">${x.text}<br><small>${!x.scope||x.scope==='ALL'?'Everyone':x.scope.replace(/-/g,' / ')}</small></div>`).join('')}</div></section>`}
+function annHtml(){const s=scope();
+return`<section class="card"><h2>Announcements &amp; Campus News</h2><p class="sub">Posting for: <b>${s==='ALL'?'Everyone (All Students)':s.replace(/-/g,' / ')}</b>. Students see this live on their dashboard.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><select id="ac" aria-label="News category"><option value="Notice">Notice</option><option value="Exam">Exam</option><option value="Assignment">Assignment</option><option value="Lecture">Lecture</option><option value="Event">Event</option></select><input type="text" id="atitle" placeholder="News headline / title" style="flex:1;min-width:180px"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><textarea id="at" rows="2" placeholder="Write the full news or announcement for students..." style="flex:1;min-width:200px"></textarea><button class="btn" id="post">Publish News</button></div><div id="an"><p class="sub" style="margin-top:8px">Loading news…</p></div></section>`}
+async function loadAdminProfile(){try{const r=await fetch(API+'/api/manage/profile',{headers:AH()});if(r.ok){admProfile=await r.json();renderAdminProfile()}}catch(e){}}
+async function uploadAdminPhoto(file){if(!file)return;const fd=new FormData();fd.append('file',file);
+ const r=await fetch(API+'/api/manage/profile/photo',{method:'POST',headers:AH(),body:fd});
+ if(!r.ok){toast(await detail(r));return}const d=await r.json();if(admProfile)admProfile.photo_url=d.photo_url;renderAdminProfile();updateAdminTrail(['Updated Profile Photo']);toast('Profile photo saved!')}
+async function loadAnnouncements(){const box=$('#an');if(!box)return;
+ try{const r=await fetch(`${API}/api/manage/announcements?scope=${encodeURIComponent(scope())}`,{headers:AH()});if(!r.ok)return;admNews=await r.json();
+ box.innerHTML=admNews.length?admNews.map(x=>`<div class="ann" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><b>[${esc(x.category)}] ${esc(x.title)}</b><br>${esc(x.body)}<br><small>${esc(x.author_name)} · ${x.scope==='ALL'?'Everyone':esc(x.scope.replace(/-/g,' / '))} · ${x.created_at?new Date(x.created_at).toLocaleDateString('en-IN'):''}</small></div><button class="btn g sm" data-delann="${x.id}">Delete</button></div>`).join(''):'<p class="sub" style="margin-top:8px">No announcements published yet.</p>'}catch(e){}}
 const ttCard=(t)=>`<section class="card"><h2>${t}</h2><p class="sub">Upload the timetable as an image.</p><label class="drop" id="drop"><input class="sr" id="file" type="file" accept="image/*"><b>Drop the timetable image here</b><span>or click to choose an image, up to 8 MB</span></label><div id="tt"></div></section>`;
 async function tt(){const k='cm_timetable_'+(path().join('-')||'COLLEGE'),box=$('#tt'),t=J(k,null);if(!t||!t.type.startsWith('image/')){box.innerHTML='<div class="empty">No timetable uploaded yet.</div>';return}
 box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>${t.name}</b><span><a class="btn g sm" href="${t.data}" target="_blank" rel="noopener" style="text-decoration:none">Open full size</a> <button class="btn g sm" id="rm">Remove</button></span></div><div class="ttbox"><img src="${t.data}" alt="Timetable"></div>`}
@@ -201,7 +263,7 @@ if(L<3){const items=L===0?DEPT.map(d=>`<a class="opt" href="#/${d[0]}"><div clas
 html+=`<section class="card body"><h2>${L===0?'Departments':L===1?dn[1]:yn[1]+' divisions'}</h2><p class="sub">${L===0?'Pick a department.':L===1?'Pick a year.':'Pick a division.'}</p><div class="opts">${items.join('')}</div></section><div class="col">${ttCard(L===0?'Complete timetable':L===1?dn[0]+' timetable':dn[0]+' '+yn[0]+' timetable')}${lecHubCard()}</div></div>`}
 else html+=`<div class="col">${ttCard('Timetable: '+p[0]+' '+p[1]+' '+p[2])}${filesCard()}${lecHubCard()}</div><div class="col"><section class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h2>Now in ${p[1]} ${p[2]}</h2><select id="demo" aria-label="Demo time"><option value="">Real time</option><option value="run" ${demo==='run'?'selected':''}>Demo: lecture running</option><option value="end" ${demo==='end'?'selected':''}>Demo: lecture completed</option></select></div><div id="now">${nowHtml()}</div></section>
 <section class="card"><h2>Manage ${p[0]} ${p[1]} ${p[2]}</h2><div class="tabs">${[['students','Students & Attendance'],['subs','Submissions'],['staff','Staff & Subjects'],['lec','Lectures'],['notes','Notes'],['act','Activities'],['pres','Presentees'],['prog','Progress'],['msg','Messages']].map(t=>`<button class="tab ${t[0]===tab?'on':''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb">${body()}</div></section><div id="cal">${calHtml()}</div></div></div>`;
-$('#app').innerHTML=html;tt();loadLectureStorage();if(L===3){loadFiles();loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations()}}
+$('#app').innerHTML=html;tt();loadLectureStorage();loadAnnouncements();updateAdminTrail([]);if(L===3)loadFiles();loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations()}
 
 /* ---------- Lesson files and the AI teacher ---------- */
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
@@ -285,29 +347,32 @@ function talk(){if(!syn){toast('This browser cannot speak. Please use Chrome or 
 function openTeacher(lesson){LS=lesson.sections;ti=0;playing=false;showSec();$('#tv').hidden=false;$('#tstate').textContent='Ready'}
 function closeTeacher(){playing=false;stopTalk();$('#tv').hidden=true}
 document.addEventListener('click',e=>{const g=s=>e.target.closest(s);let x;
-if(x=g('[data-dl]')){dlFile(+x.dataset.dl,x.dataset.n);return}if(x=g('[data-ex]')){explainFile(+x.dataset.ex);return}
-if(x=g('[data-wt]')){watchFile(+x.dataset.wt);return}
-if(x=g('[data-lpv]')){playLecAsset(+x.dataset.lpv);return}if(x=g('[data-lpub]')){toggleLecPub(+x.dataset.lpub);return}if(x=g('[data-apub]')){toggleAssetPub(+x.dataset.apub);return}if(x=g('[data-ldel]')){delLec(+x.dataset.ldel);return}if(x=g('[data-adel]')){delAsset(+x.dataset.adel);return}
-if(x=g('[data-mv]')){makeVideo(+x.dataset.mv);return}if(x=g('[data-pv]')){playVideo(+x.dataset.pv);return}if(x=g('[data-dv]')){saveVideo(+x.dataset.dv,x.dataset.n);return}if(g('#vclose')){closeVideo();return}if(x=g('[data-fd]')){delFile(+x.dataset.fd);return}
+if(x=g('[data-thash]')){location.hash=x.dataset.thash;return}
+if(x=g('[data-dl]')){updateAdminTrail(['Download: '+x.dataset.n]);dlFile(+x.dataset.dl,x.dataset.n);return}if(x=g('[data-ex]')){updateAdminTrail(['Explain File']);explainFile(+x.dataset.ex);return}
+if(x=g('[data-wt]')){updateAdminTrail(['Watch AI Teacher']);watchFile(+x.dataset.wt);return}
+if(x=g('[data-lpv]')){updateAdminTrail(['Play Video']);playLecAsset(+x.dataset.lpv);return}if(x=g('[data-lpub]')){toggleLecPub(+x.dataset.lpub);return}if(x=g('[data-apub]')){toggleAssetPub(+x.dataset.apub);return}if(x=g('[data-ldel]')){delLec(+x.dataset.ldel);return}if(x=g('[data-adel]')){delAsset(+x.dataset.adel);return}
+if(x=g('[data-mv]')){makeVideo(+x.dataset.mv);return}if(x=g('[data-pv]')){updateAdminTrail(['Play Video']);playVideo(+x.dataset.pv);return}if(x=g('[data-dv]')){saveVideo(+x.dataset.dv,x.dataset.n);return}if(g('#vclose')){closeVideo();return}if(x=g('[data-fd]')){delFile(+x.dataset.fd);return}
 if(g('#tclose')){closeTeacher();return}if(g('#tprev')){if(ti>0){ti--;showSec();if(playing)talk()}return}
 if(g('#tnext')){if(ti<LS.length-1){ti++;showSec();if(playing)talk()}return}
 if(g('#tplay')){playing=!playing;showSec();if(playing)talk();else stopTalk();return}
-if(x=g('[data-tab]')){tab=x.dataset.tab;q='';$('#tb').innerHTML=body();if(tab==='lec')loadLectureStorage();if(tab==='students')loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b===x));return}
-if(x=g('[data-attp]')){markAdminAtt(+x.dataset.attp,x.dataset.r,x.dataset.n,1,1);return}
-if(x=g('[data-atta]')){markAdminAtt(+x.dataset.atta,x.dataset.r,x.dataset.n,0,1);return}
-if(x=g('[data-lkatt]')){const bodyObj={student_id:+x.dataset.lkatt,roll_number:x.dataset.r,student_name:x.dataset.n,department:x.dataset.dept,year:x.dataset.yr||'FE',division:x.dataset.div||'A',subject:'Subject 1',present_delta:1,total_delta:1};fetch(API+'/api/manage/admin/attendance',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify(bodyObj)}).then(r=>r.ok?r.json():null).then(res=>{if(res){toast(`Marked +1 Present (${res.present}/${res.total})`);runStudentLookup();loadAdminStudents()}});return}
-if(g('#toggleSubScope')){subScope=subScope==='mine'?'all':'mine';loadAdminSubmissions();return}
-if(g('#stfAddBtn')){assignStaff();return}
+if(x=g('[data-tab]')){tab=x.dataset.tab;q='';$('#tb').innerHTML=body();updateAdminTrail([]);if(tab==='lec')loadLectureStorage();if(tab==='students')loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b===x));return}
+if(x=g('[data-attp]')){updateAdminTrail(['Marked +1 Present: '+x.dataset.n]);markAdminAtt(+x.dataset.attp,x.dataset.r,x.dataset.n,1,1);return}
+if(x=g('[data-atta]')){updateAdminTrail(['Marked +1 Absent: '+x.dataset.n]);markAdminAtt(+x.dataset.atta,x.dataset.r,x.dataset.n,0,1);return}
+if(x=g('[data-lkatt]')){updateAdminTrail(['Student Lookup', 'Marked +1 Present: '+x.dataset.n]);const bodyObj={student_id:+x.dataset.lkatt,roll_number:x.dataset.r,student_name:x.dataset.n,department:x.dataset.dept,year:x.dataset.yr||'FE',division:x.dataset.div||'A',subject:'Subject 1',present_delta:1,total_delta:1};fetch(API+'/api/manage/admin/attendance',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify(bodyObj)}).then(r=>r.ok?r.json():null).then(res=>{if(res){toast(`Marked +1 Present (${res.present}/${res.total})`);runStudentLookup();loadAdminStudents()}});return}
+if(g('#toggleSubScope')){subScope=subScope==='mine'?'all':'mine';updateAdminTrail([subScope==='all'?'All Subjects':'My Subjects Only']);loadAdminSubmissions();return}
+if(g('#stfAddBtn')){updateAdminTrail(['Allocated Staff Subject']);assignStaff();return}
 if(x=g('[data-delalloc]')){delAllocation(+x.dataset.delalloc);return}
-if(g('#lookupBtn')){runStudentLookup();return}
-if(x=g('[data-d]')){day=+x.dataset.d;$('#cal').innerHTML=calHtml();return}
-if(g('#sa')){const n=$('#sn').value.trim(),r=$('#sr').value.trim();if(!r)return toast('Enter roll number.');markAdminAtt(null,r,n,1,1);return}
+if(g('#lookupBtn')){updateAdminTrail(['Student Lookup: '+($('#lookupInput').value.trim()||'Search')]);runStudentLookup();return}
+if(x=g('[data-d]')){day=+x.dataset.d;updateAdminTrail(['Calendar: Day '+day]);$('#cal').innerHTML=calHtml();return}
+if(g('#sa')){const n=$('#sn').value.trim(),r=$('#sr').value.trim();if(!r)return toast('Enter roll number.');updateAdminTrail(['Marked +1 Present: Roll '+r]);markAdminAtt(null,r,n,1,1);return}
 if(x=g('[data-add]')){const t=$('#ni').value.trim();if(!t)return toast('Write the title first.');D()[x.dataset.add][sub].push(t);$('#tb').innerHTML=body();toast('Added');return}
 if(g('#rem'))return toast('Reminder sent to '+D().rolls.length+' students (demo).');
 if(g('#rm')){localStorage.removeItem('cm_timetable_'+(path().join('-')||'COLLEGE'));tt();return}
 if(g('#clr')){localStorage.removeItem('cm_feedback');$('#tb').innerHTML=body();return}
-if(g('#post')){const t=$('#at').value.trim();if(!t)return toast('Write the announcement first.');const a=J('cm_announcements',[]);a.unshift({text:t,scope:scope(),ts:Date.now()});localStorage.setItem('cm_announcements',JSON.stringify(a));const s=$('#app .card');page();toast('Announcement posted')}});
-document.addEventListener('change',e=>{if(e.target.id==='ffile'){upFile(e.target.files[0]);e.target.value=''}if(e.target.id==='attSubSel'){attSubIdx=+e.target.value;$('#tb').innerHTML=body();return}if(e.target.id==='demo'){demo=e.target.value;page()}if(e.target.id==='ns'){sub=+e.target.value;$('#tb').innerHTML=body()}if(e.target.id==='file'){save(e.target.files[0]);e.target.value=''}});
+if(x=g('[data-delann]')){fetch(API+'/api/manage/announcements/'+x.dataset.delann,{method:'DELETE',headers:AH()}).then(r=>{if(r.ok){toast('News deleted');loadAnnouncements()}});return}
+if(g('#post')){const b=$('#at').value.trim(),tl=($('#atitle').value||'').trim(),cat=($('#ac').value||'Notice');if(!b)return toast('Write the announcement first.');fetch(API+'/api/manage/announcements',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({category:cat,title:tl||b.slice(0,44),body:b,scope:scope()})}).then(async r=>{if(!r.ok){toast(await detail(r));return}$('#at').value='';$('#atitle').value='';updateAdminTrail(['Published News: '+(tl||cat)]);toast('Announcement published to Students!');loadAnnouncements()});return}});
+document.addEventListener('change',e=>{if(e.target.id==='admPhotoInput'){uploadAdminPhoto(e.target.files[0]);e.target.value=''}if(e.target.id==='ffile'){upFile(e.target.files[0]);e.target.value=''}if(e.target.id==='attSubSel'){attSubIdx=+e.target.value;$('#tb').innerHTML=body();return}if(e.target.id==='demo'){demo=e.target.value;page()}if(e.target.id==='ns'){sub=+e.target.value;$('#tb').innerHTML=body()}if(e.target.id==='file'){save(e.target.files[0]);e.target.value=''}});
+renderAdminProfile();loadAdminProfile();
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='lookupInput'){e.preventDefault();runStudentLookup()}});
 document.addEventListener('input',e=>{if(e.target.id==='sq'){q=e.target.value;const p=e.target.selectionStart;$('#tb').innerHTML=body();const i=$('#sq');i.focus();i.setSelectionRange(p,p)}});
 document.addEventListener('dragover',e=>{if(e.target.closest('#fdrop')){e.preventDefault();$('#fdrop').classList.add('over')}});document.addEventListener('dragleave',e=>{if(e.target.closest('#fdrop'))$('#fdrop').classList.remove('over')});

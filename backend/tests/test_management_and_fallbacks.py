@@ -315,3 +315,64 @@ def test_smart_search_series_deduplication_and_noise_stripping():
     assert k1 == k2 == k3
 
 
+def test_profile_photos_trail_and_scoped_announcements():
+    tok_prof, _ = _signup_admin("Prof. Meera Joshi", "meera.prof@demo.edu", "EMP701", "COMP,IT")
+    tok_comp, _ = _signup_student("Sana Khan", "sana.comp@demo.edu", "31", "COMP", "A")
+    tok_it, _ = _signup_student("Rohan Verma", "rohan.it@demo.edu", "12", "IT", "B")
+
+    # Profile details endpoints return personal fields for both Admin & Student
+    p_adm = client.get("/api/manage/profile", headers={"Authorization": f"Bearer {tok_prof}"}).json()
+    assert p_adm["name"] == "Prof. Meera Joshi"
+    assert p_adm["employee_id"] == "EMP701"
+    assert p_adm["designation"] == "Assistant Professor"
+
+    p_stu = client.get("/api/manage/profile", headers={"Authorization": f"Bearer {tok_comp}"}).json()
+    assert p_stu["name"] == "Sana Khan"
+    assert p_stu["roll_number"] == "31"
+    assert p_stu["department"] == "COMP"
+
+    # Upload profile photo for Admin & Student and fetch it cleanly
+    png_bytes = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+    up_adm = client.post(
+        "/api/manage/profile/photo",
+        headers={"Authorization": f"Bearer {tok_prof}"},
+        files={"file": ("prof.png", io.BytesIO(png_bytes), "image/png")},
+    )
+    assert up_adm.status_code == 200 and up_adm.json()["photo_url"]
+    assert client.get(up_adm.json()["photo_url"]).status_code == 200
+
+    up_stu = client.post(
+        "/api/manage/profile/photo",
+        headers={"Authorization": f"Bearer {tok_comp}"},
+        files={"file": ("sana.png", io.BytesIO(png_bytes), "image/png")},
+    )
+    assert up_stu.status_code == 200 and up_stu.json()["photo_url"]
+    assert client.get(up_stu.json()["photo_url"]).status_code == 200
+
+    # Publish COMP-only announcement + ALL announcement
+    a1 = client.post(
+        "/api/manage/announcements",
+        headers={"Authorization": f"Bearer {tok_prof}"},
+        json={"category": "Exam", "title": "COMP Lab Viva", "body": "Viva starts at 10 AM.", "scope": "COMP"},
+    )
+    assert a1.status_code == 201
+    a2 = client.post(
+        "/api/manage/announcements",
+        headers={"Authorization": f"Bearer {tok_prof}"},
+        json={"category": "Notice", "title": "Annual Fest", "body": "Registrations open.", "scope": "ALL"},
+    )
+    assert a2.status_code == 201
+
+    comp_news = [x["title"] for x in client.get("/api/manage/announcements", headers={"Authorization": f"Bearer {tok_comp}"}).json()]
+    it_news = [x["title"] for x in client.get("/api/manage/announcements", headers={"Authorization": f"Bearer {tok_it}"}).json()]
+    assert "COMP Lab Viva" in comp_news and "Annual Fest" in comp_news
+    assert "COMP Lab Viva" not in it_news and "Annual Fest" in it_news
+
+    # HTML checks for top activity breadcrumb trail & name-above-photo profile card
+    stu_html = client.get("/student.html").text
+    adm_html = client.get("/admin.html").text
+    assert 'id="navTrail"' in stu_html and 'id="stuProfileCard"' in stu_html and "prof-name-top" in stu_html
+    assert 'id="adminNavTrail"' in adm_html and 'id="admProfileCard"' in adm_html and "prof-name-top" in adm_html
+
+
+

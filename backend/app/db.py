@@ -226,6 +226,36 @@ class StudentSubmission(Base):
     submitted_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
+class UserProfilePhoto(Base):
+    """Profile photo stored for a Student or Admin user."""
+
+    __tablename__ = "user_profile_photos"
+    __table_args__ = (UniqueConstraint("role", "user_id", name="uq_profile_photo_user"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+    user_id: Mapped[int] = mapped_column(Integer)
+    stored_name: Mapped[str] = mapped_column(String(120))
+    content_type: Mapped[str] = mapped_column(String(100), default="image/jpeg")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class ClassAnnouncement(Base):
+    """College & division announcements/news posted by Admins and visible on Admin & Student dashboards."""
+
+    __tablename__ = "class_announcements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    author_name: Mapped[str] = mapped_column(String(100))
+    college: Mapped[str] = mapped_column(String(150))
+    scope: Mapped[str] = mapped_column(String(60), default="ALL")
+    category: Mapped[str] = mapped_column(String(40), default="Notice")
+    title: Mapped[str] = mapped_column(String(160), default="Announcement")
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
 def get_db():
     db = SessionLocal()
     try:

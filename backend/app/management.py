@@ -17,13 +17,14 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import (
-    Admin, Base, StaffAllocation, Student, StudentAttendance, StudentSubmission,
-    engine, get_db,
+    Admin, Base, ClassAnnouncement, StaffAllocation, Student, StudentAttendance,
+    StudentSubmission, UserProfilePhoto, engine, get_db,
 )
 from .lectures import _decode_user
 
 router = APIRouter(prefix="/api/manage", tags=["management"])
 SUBMISSION_DIR = Path(__file__).resolve().parents[1] / "uploads" / "submissions"
+PROFILE_DIR = Path(__file__).resolve().parents[1] / "uploads" / "profiles"
 _tables_ok = False
 
 DEPT_ALIASES = {
@@ -460,3 +461,198 @@ def download_submission(sub_id: int, token: str = Query(default=""), authorizati
     if not path.is_file():
         raise HTTPException(404, "File missing on server.")
     return FileResponse(path, filename=row.original_name, media_type="application/octet-stream")
+
+
+# ================= PERSONAL PROFILE & PHOTO + DB NEWS/ANNOUNCEMENTS =================
+def _photo_url(db: Session, role: str, user_id: int) -> str:
+    row = db.scalar(select(UserProfilePhoto).where(UserProfilePhoto.role == role, UserProfilePhoto.user_id == user_id))
+    if not row:
+        return ""
+    v = int(row.updated_at.timestamp()) if row.updated_at else 1
+    return f"/api/manage/profile/photo/{role}/{user_id}?v={v}"
+
+
+@router.get("/profile")
+def get_profile(authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if not user:
+        raise HTTPException(401, "Please log in first.")
+    photo = _photo_url(db, role, user.id)
+    if role == "student":
+        return {
+            "role": "student",
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "college": user.college,
+            "department": user.department,
+            "division": user.division,
+            "roll_number": user.roll_number,
+            "photo_url": photo,
+        }
+    return {
+        "role": "admin",
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "college": user.college,
+        "employee_id": user.employee_id,
+        "designation": user.designation,
+        "departments": user.departments,
+        "phone": user.phone,
+        "photo_url": photo,
+    }
+
+
+@router.post("/profile/photo")
+async def upload_profile_photo(
+    file: UploadFile = File(...),
+    authorization: str = Header(default=""),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if not user:
+        raise HTTPException(401, "Please log in first.")
+    ctype = (file.content_type or "").lower()
+    if not ctype.startswith("image/"):
+        raise HTTPException(422, "Please select an image file (JPG, PNG, or WebP).")
+    PROFILE_DIR.mkdir(parents=True, exist_ok=True)
+    ext = Path(file.filename or "photo.jpg").suffix.lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+        ext = ".jpg"
+    stored_name = f"{role}_{user.id}_{uuid.uuid4().hex[:10]}{ext}"
+    path = PROFILE_DIR / stored_name
+    size = 0
+    try:
+        with open(path, "wb") as out:
+            while chunk := await file.read(512 * 1024):
+                size += len(chunk)
+                if size > 5 * 1024 * 1024:
+                    raise HTTPException(413, "Profile photo must be under 5 MB.")
+                out.write(chunk)
+        if size == 0:
+            raise HTTPException(422, "Uploaded photo is empty.")
+    except HTTPException:
+        path.unlink(missing_ok=True)
+        raise
+
+    existing = db.scalar(select(UserProfilePhoto).where(UserProfilePhoto.role == role, UserProfilePhoto.user_id == user.id))
+    if existing:
+        (PROFILE_DIR / existing.stored_name).unlink(missing_ok=True)
+        existing.stored_name = stored_name
+        existing.content_type = ctype[:100]
+        existing.updated_at = _now()
+    else:
+        db.add(UserProfilePhoto(role=role, user_id=user.id, stored_name=stored_name, content_type=ctype[:100], updated_at=_now()))
+    db.commit()
+    return {"photo_url": _photo_url(db, role, user.id)}
+
+
+@router.get("/profile/photo/{role}/{user_id}")
+def serve_profile_photo(role: str, user_id: int, db: Session = Depends(get_db)):
+    _ensure()
+    row = db.scalar(select(UserProfilePhoto).where(UserProfilePhoto.role == role, UserProfilePhoto.user_id == user_id))
+    if not row:
+        raise HTTPException(404, "No profile photo uploaded.")
+    path = PROFILE_DIR / row.stored_name
+    if not path.is_file():
+        raise HTTPException(404, "Photo file missing on server.")
+    return FileResponse(path, media_type=row.content_type or "image/jpeg")
+
+
+class AnnouncementIn(BaseModel):
+    category: str = "Notice"
+    title: str = ""
+    body: str
+    scope: str = "ALL"
+
+
+def _ann_out(a: ClassAnnouncement) -> dict:
+    return {
+        "id": a.id,
+        "author_name": a.author_name,
+        "category": a.category,
+        "title": a.title,
+        "body": a.body,
+        "scope": a.scope,
+        "created_at": a.created_at.isoformat() if a.created_at else "",
+    }
+
+
+@router.get("/announcements")
+def list_announcements(
+    scope: str = Query(default=""),
+    authorization: str = Header(default=""),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if not user:
+        raise HTTPException(401, "Please log in first.")
+    rows = db.scalars(
+        select(ClassAnnouncement)
+        .where(ClassAnnouncement.college == user.college)
+        .order_by(ClassAnnouncement.id.desc())
+        .limit(40)
+    ).all()
+    if role == "student":
+        stu_dept = _dept_code(user.department)
+        stu_div = (user.division or "A").upper()
+        matched = []
+        for r in rows:
+            sc = (r.scope or "ALL").upper()
+            if sc == "ALL":
+                matched.append(r)
+                continue
+            parts = sc.split("-")
+            if parts[0] != stu_dept:
+                continue
+            if len(parts) >= 3 and parts[2] != stu_div:
+                continue
+            matched.append(r)
+        return [_ann_out(r) for r in matched]
+    req_scope = (scope or "").strip().upper()
+    if req_scope and req_scope != "ALL":
+        rows = [
+            r for r in rows
+            if (r.scope or "ALL").upper() == "ALL"
+            or (req_scope + "-").startswith((r.scope or "ALL").upper() + "-")
+            or ((r.scope or "ALL").upper() + "-").startswith(req_scope + "-")
+        ]
+    return [_ann_out(r) for r in rows]
+
+
+@router.post("/announcements", status_code=201)
+def post_announcement(b: AnnouncementIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    body_txt = (b.body or "").strip()[:2000]
+    if not body_txt:
+        raise HTTPException(422, "Please write the news or announcement details.")
+    title_txt = (b.title or "").strip()[:160] or body_txt[:48]
+    cat_txt = (b.category or "Notice").strip()[:40] or "Notice"
+    sc_txt = (b.scope or "ALL").strip().upper()[:60] or "ALL"
+    row = ClassAnnouncement(
+        admin_id=admin.id,
+        author_name=admin.name,
+        college=admin.college,
+        scope=sc_txt,
+        category=cat_txt,
+        title=title_txt,
+        body=body_txt,
+        created_at=_now(),
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return _ann_out(row)
+
+
+@router.delete("/announcements/{ann_id}")
+def delete_announcement(ann_id: int, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    row = db.get(ClassAnnouncement, ann_id)
+    if not row or row.college != admin.college:
+        raise HTTPException(404, "Announcement not found.")
+    db.delete(row)
+    db.commit()
+    return {"deleted": ann_id}
