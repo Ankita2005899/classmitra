@@ -1,0 +1,223 @@
+import io
+import json
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def _signup_admin(name="Staff Teacher", email="staff1@demo.edu", emp="EMP501", dept="COMP"):
+    r = client.post(
+        "/api/auth/signup/admin",
+        json={
+            "name": name,
+            "employee_id": emp,
+            "college": "Demo Engineering College",
+            "designation": "Assistant Professor",
+            "departments": dept,
+            "email": email,
+            "password": "Password123!",
+        },
+    )
+    assert r.status_code == 201, r.text
+    tok = r.json()["token"]
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {tok}"}).json()
+    return tok, me
+
+
+def _signup_student(name="Riya Sharma", email="riya@demo.edu", roll="21", dept="COMP", div="A"):
+    r = client.post(
+        "/api/auth/signup/student",
+        json={
+            "name": name,
+            "college": "Demo Engineering College",
+            "department": dept,
+            "division": div,
+            "roll_number": roll,
+            "email": email,
+            "password": "Password123!",
+        },
+    )
+    assert r.status_code == 201, r.text
+    tok = r.json()["token"]
+    me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {tok}"}).json()
+    return tok, me
+
+
+def test_theme_login_and_view_only_student_ui():
+    r_theme = client.get("/static/theme.js")
+    assert r_theme.status_code == 200
+    assert "cool" in r_theme.text and "medium" in r_theme.text and "hot" in r_theme.text
+
+    r_login = client.get("/login.html")
+    assert r_login.status_code == 200
+    assert "clearFields" in r_login.text
+    assert "autocomplete=" in r_login.text and "new-password" in r_login.text
+
+    r_stu = client.get("/student.html")
+    assert r_stu.status_code == 200
+    assert "Mark my attendance" not in r_stu.text
+    assert "Attendance (View Only)" in r_stu.text
+    assert "/api/manage/student/submit" in r_stu.text
+
+    r_adm = client.get("/admin.html")
+    assert r_adm.status_code == 200
+    assert "stuLookupCard" in r_adm.text
+    assert "/api/manage/admin/student-lookup" in r_adm.text
+    assert "/api/manage/admin/staff" in r_adm.text
+
+
+def test_admin_attendance_and_subject_routed_submissions():
+    tok_a, _ = _signup_admin("Prof Alice", "alice@demo.edu", "EMP601", "COMP")
+    tok_b, _ = _signup_admin("Prof Bob", "bob@demo.edu", "EMP602", "COMP")
+    tok_riya, stu_riya = _signup_student("Riya Sharma", "riya21@demo.edu", "21", "COMP", "A")
+    tok_kabir, _ = _signup_student("Kabir Patel", "kabir15@demo.edu", "15", "IT", "B")
+
+    # Student starts with zeroed view-only attendance across default subjects
+    r_ov0 = client.get("/api/manage/student/overview", headers={"Authorization": f"Bearer {tok_riya}"})
+    assert r_ov0.status_code == 200
+    assert all(x["present"] == 0 and x["total"] == 0 for x in r_ov0.json()["attendance"])
+    stu_riya_id = r_ov0.json()["student"]["id"]
+
+    # Admin increments Riya's Subject 1 attendance (+1 present / +1 total)
+    r_att = client.post(
+        "/api/manage/admin/attendance",
+        headers={"Authorization": f"Bearer {tok_a}"},
+        json={
+            "student_id": stu_riya_id,
+            "roll_number": "21",
+            "student_name": "Riya Sharma",
+            "department": "COMP",
+            "year": "FE",
+            "division": "A",
+            "subject": "Subject 1",
+            "present_delta": 1,
+            "total_delta": 1,
+        },
+    )
+    assert r_att.status_code == 200, r_att.text
+    assert r_att.json()["present"] == 1 and r_att.json()["total"] == 1
+
+    r_ov1 = client.get("/api/manage/student/overview", headers={"Authorization": f"Bearer {tok_riya}"})
+    assert r_ov1.status_code == 200
+    sub1 = next(x for x in r_ov1.json()["attendance"] if x["subject"] == "Subject 1")
+    assert sub1 == {"subject": "Subject 1", "present": 1, "total": 1}
+
+    # Allocate Prof Alice -> Subject 1 (COMP FE A), Prof Bob -> Subject 2 (COMP FE A)
+    r_s1 = client.post(
+        "/api/manage/admin/staff",
+        headers={"Authorization": f"Bearer {tok_a}"},
+        json={"staff_email": "alice@demo.edu", "subject": "Subject 1", "department": "COMP", "year": "FE", "division": "A"},
+    )
+    assert r_s1.status_code == 201, r_s1.text
+    r_s2 = client.post(
+        "/api/manage/admin/staff",
+        headers={"Authorization": f"Bearer {tok_a}"},
+        json={"staff_email": "bob@demo.edu", "subject": "Subject 2", "department": "COMP", "year": "FE", "division": "A"},
+    )
+    assert r_s2.status_code == 201, r_s2.text
+
+    # Student submits any format (.py + link) for Subject 1 and (.zip) for Subject 2
+    r_sub1 = client.post(
+        "/api/manage/student/submit",
+        headers={"Authorization": f"Bearer {tok_riya}"},
+        data={
+            "submission_type": "assignment",
+            "subject": "Subject 1",
+            "item_title": "Assignment 1: Subject 1: Topic 1",
+            "link_url": "https://github.com/example/binary-search",
+            "year": "FE",
+        },
+        files={"file": ("solution.py", io.BytesIO(b"print('ok')"), "text/x-python")},
+    )
+    assert r_sub1.status_code == 201, r_sub1.text
+    d1 = r_sub1.json()
+    assert d1["allocated_teacher_name"] == "Prof Alice"
+    assert d1["roll_number"] == "21"
+    assert d1["file_name"] == "solution.py"
+
+    r_sub2 = client.post(
+        "/api/manage/student/submit",
+        headers={"Authorization": f"Bearer {tok_riya}"},
+        data={
+            "submission_type": "activity",
+            "subject": "Subject 2",
+            "item_title": "Activity 1: Subject 2: Topic 1",
+            "link_url": "",
+            "year": "FE",
+        },
+        files={"file": ("lab_pack.zip", io.BytesIO(b"PK\x03\x04demo"), "application/zip")},
+    )
+    assert r_sub2.status_code == 201, r_sub2.text
+    assert r_sub2.json()["allocated_teacher_name"] == "Prof Bob"
+
+    # Subject-scoped isolation: Alice sees Subject 1 only; Bob sees Subject 2 only
+    r_alice_mine = client.get("/api/manage/admin/submissions?scope=mine", headers={"Authorization": f"Bearer {tok_a}"})
+    assert r_alice_mine.status_code == 200
+    alice_titles = [s["item_title"] for s in r_alice_mine.json()["submissions"]]
+    assert "Assignment 1: Subject 1: Topic 1" in alice_titles
+    assert "Activity 1: Subject 2: Topic 1" not in alice_titles
+
+    r_bob_mine = client.get("/api/manage/admin/submissions?scope=mine", headers={"Authorization": f"Bearer {tok_b}"})
+    assert r_bob_mine.status_code == 200
+    bob_titles = [s["item_title"] for s in r_bob_mine.json()["submissions"]]
+    assert "Activity 1: Subject 2: Topic 1" in bob_titles
+    assert "Assignment 1: Subject 1: Topic 1" not in bob_titles
+
+    # Download submitted file preserves original filename & bytes
+    r_dl = client.get(f"/api/manage/submissions/{d1['id']}/download", headers={"Authorization": f"Bearer {tok_a}"})
+    assert r_dl.status_code == 200
+    assert r_dl.content == b"print('ok')"
+
+    # Bottom student deep lookup tests: dept, dept+name, dept+year+div+roll
+    r_lk_dept = client.get("/api/manage/admin/student-lookup?q=COMP", headers={"Authorization": f"Bearer {tok_a}"})
+    assert r_lk_dept.status_code == 200
+    comp_rolls = {s["student"]["roll_number"] for s in r_lk_dept.json()["students"]}
+    assert "21" in comp_rolls and "15" not in comp_rolls
+
+    r_lk_spec = client.get("/api/manage/admin/student-lookup?q=COMP%20FE%20A%20Riya", headers={"Authorization": f"Bearer {tok_a}"})
+    assert r_lk_spec.status_code == 200
+    matches = r_lk_spec.json()["students"]
+    assert len(matches) == 1
+    assert matches[0]["student"]["name"] == "Riya Sharma"
+    assert matches[0]["attendance_summary"] == {"present": 1, "total": 1, "pct": 100}
+    assert matches[0]["assignments_count"] == 1
+    assert matches[0]["activities_count"] == 1
+
+    r_lk_roll = client.get("/api/manage/admin/student-lookup?q=COMP%20FE%20A%2021", headers={"Authorization": f"Bearer {tok_a}"})
+    assert r_lk_roll.status_code == 200
+    assert r_lk_roll.json()["students"][0]["student"]["roll_number"] == "21"
+
+
+def test_cloudflare_fallback_helper(monkeypatch):
+    from types import SimpleNamespace
+    from app import voice_studio, files
+
+    sample_lesson = {
+        "title": "Stacks",
+        "context": "LIFO structure",
+        "important_line": "Push and pop operate on top",
+        "key_points": ["LIFO", "Push", "Pop", "Peek", "O(1)"],
+        "advantages": ["Fast", "Simple"],
+        "disadvantages": ["Fixed size if array"],
+        "applications": ["Undo", "Recursion"],
+        "example": "Plate stack",
+        "images": [],
+    }
+    fake_settings = lambda: SimpleNamespace(
+        gemini_api_key="",
+        gemini_model="gemini-2.5-flash",
+        gemini_fallback_models="gemini-2.0-flash",
+        cf_account_id="cf_acc",
+        cf_api_token="cf_tok",
+    )
+    monkeypatch.setattr(voice_studio, "get_settings", fake_settings)
+    monkeypatch.setattr(voice_studio, "_cloudflare_llm", lambda *a, **kw: voice_studio._LLMResp(json.dumps(sample_lesson)))
+
+    out = voice_studio.gemini_call(contents="Explain stacks").text
+    assert json.loads(out)["title"] == "Stacks"
+
+    monkeypatch.setattr(files, "get_settings", fake_settings)
+    monkeypatch.setattr(voice_studio, "_cloudflare_llm", lambda *a, **kw: voice_studio._LLMResp(json.dumps({"title": "Notes", "sections": []})))
+    assert json.loads(files.call_gemini("Summarize notes"))["title"] == "Notes"

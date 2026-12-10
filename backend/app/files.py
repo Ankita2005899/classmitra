@@ -204,28 +204,32 @@ def build_prompt(name: str, sections: list[dict]) -> str:
 
 def call_gemini(prompt: str) -> str:
     s = get_settings()
-    if not s.gemini_api_key or s.gemini_api_key.lower().startswith("fake"):
-        raise HTTPException(503, "The AI teacher needs a real GEMINI_API_KEY in backend/.env. "
-                                 "Get a free key from Google AI Studio and restart the server.")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{s.gemini_model}:generateContent"
-    body = {"contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}}
-    try:
-        r = httpx.post(url, headers={"x-goog-api-key": s.gemini_api_key}, json=body, timeout=120)
-    except httpx.HTTPError:
-        raise HTTPException(502, "Could not reach the AI service. Check the internet and try again.")
-    if r.status_code != 200:
-        try:  # Google explains the problem in the answer. The key is never part of it.
-            err = r.json().get("error", {})
-            why = f"{err.get('status', '')}: {str(err.get('message', ''))[:180]}".strip(": ")
-        except ValueError:
-            why = ""
-        raise HTTPException(502, f"The AI service refused the request (code {r.status_code}). "
-                                 f"{why} Check the API key, the model name (GEMINI_MODEL), or the free limit.")
-    try:
-        return r.json()["candidates"][0]["content"]["parts"][0]["text"]
-    except (KeyError, IndexError, ValueError):
-        raise HTTPException(502, "The AI service gave an answer in an unexpected shape.")
+    key = (getattr(s, "gemini_api_key", "") or "").strip()
+    cf_acct = (getattr(s, "cf_account_id", "") or "").strip()
+    cf_tok = (getattr(s, "cf_api_token", "") or "").strip()
+    has_cf = bool(cf_acct and cf_tok and not cf_acct.startswith("paste_") and not cf_tok.startswith("paste_"))
+
+    err: HTTPException | None = None
+    if key and not key.lower().startswith("fake"):
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{s.gemini_model}:generateContent"
+        body = {"contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"responseMimeType": "application/json", "temperature": 0.4}}
+        try:
+            r = httpx.post(url, headers={"x-goog-api-key": key}, json=body, timeout=120)
+            if r.status_code == 200:
+                return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+            reason = (r.json().get("error") or {}).get("status") or r.reason_phrase
+            err = HTTPException(502, f"Gemini says ({r.status_code}): {reason}")
+        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+            err = HTTPException(502, f"Gemini error: {type(exc).__name__}")
+    else:
+        err = HTTPException(503, "AI teacher needs a Gemini API key in backend/.env.")
+
+    if has_cf:
+        from .voice_studio import _cloudflare_llm
+        from google.genai import types as _gtypes
+        return _cloudflare_llm(prompt, _gtypes.GenerateContentConfig(response_mime_type="application/json")).text
+    raise err
 
 
 def parse_lesson(raw: str) -> dict:

@@ -12,6 +12,7 @@ from .config import get_settings
 from .db import Base, engine
 from .files import router as files_router
 from .lectures import router as lectures_router
+from .management import router as manage_router
 from .voice_studio import router as voice_studio_router
 from .data import DEPARTMENTS
 
@@ -41,6 +42,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(files_router)
 app.include_router(lectures_router)
+app.include_router(manage_router)
 app.include_router(voice_studio_router)
 
 

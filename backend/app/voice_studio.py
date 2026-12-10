@@ -50,34 +50,91 @@ VOICE_BY_GENDER = {
 }
 
 
+class _LLMResp:
+    def __init__(self, text: str):
+        self.text = text
+
+
+def _cloudflare_llm(contents, config=None):
+    """Run text/JSON generation on Cloudflare Workers AI using CF_ACCOUNT_ID + CF_API_TOKEN."""
+    s = get_settings()
+    acct, tok = s.cf_account_id.strip(), s.cf_api_token.strip()
+    if not acct or not tok or acct.startswith("paste_") or tok.startswith("paste_"):
+        raise HTTPException(503, "Please set a valid GEMINI_API_KEY (AIza...) or CF_ACCOUNT_ID / CF_API_TOKEN in backend/.env.")
+    if not isinstance(contents, str):
+        raise HTTPException(503, "Image/PDF vision OCR requires a valid GEMINI_API_KEY (AIza...) in backend/.env.")
+
+    sys_inst = getattr(config, "system_instruction", None) or ""
+    want_json = getattr(config, "response_mime_type", None) == "application/json"
+    msgs = []
+    if sys_inst:
+        msgs.append({"role": "system", "content": sys_inst + (" Output strict valid JSON ONLY with no extra prose." if want_json else "")})
+    msgs.append({"role": "user", "content": contents})
+
+    last_err = None
+    for model in ("@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"):
+        req = urllib.request.Request(
+            f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/{model}",
+            data=json.dumps({"messages": msgs, "max_tokens": 2500}).encode("utf-8"),
+            headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=45) as r:
+                res = json.loads(r.read().decode("utf-8"))
+            res_obj = res.get("result") or {}
+            txt = res_obj.get("response") or ""
+            if not txt and res_obj.get("choices"):
+                txt = (res_obj["choices"][0].get("message") or {}).get("content") or ""
+            if isinstance(txt, (dict, list)):
+                txt = json.dumps(txt, ensure_ascii=False)
+            txt = str(txt).strip()
+            if want_json and txt:
+                m = re.search(r"(\{[\s\S]*\}|\[[\s\S]*\])", txt)
+                if m:
+                    txt = m.group(1)
+            if txt:
+                return _LLMResp(txt)
+        except Exception as e:
+            last_err = e
+    raise HTTPException(502, f"AI generation fallback failed: {str(last_err)[:160]}")
+
+
 def _client():
     s = get_settings()
     key = s.gemini_api_key.strip()
-    if not key or key.lower().startswith("fake"):
-        raise HTTPException(503, "Please set a valid GEMINI_API_KEY in backend/.env.")
+    if not key or key.lower().startswith("fake") or not key.startswith("AIza"):
+        return None, s
     return genai.Client(api_key=key), s
 
 
 def gemini_call(**kw):
     client, s = _client()
+    cfg = kw.get("config")
+    contents = kw.get("contents")
     kw.pop("model", None)
-    base_model = (s.gemini_model or "gemini-2.5-flash").strip()
-    fb = [m.strip() for m in (s.gemini_fallback_models or "gemini-2.5-flash,gemini-2.0-flash").split(",") if m.strip()]
-    models = [base_model] + [m for m in fb if m != base_model]
     last = None
-    for mi, m in enumerate(models):
-        for attempt in range(3 if mi == 0 else 2):
-            try:
-                return client.models.generate_content(model=m, **kw)
-            except errors.APIError as e:
-                last = e
-                if e.code in (500, 502, 503, 504):
-                    time.sleep(1.5 * (attempt + 1))
-                    continue
-                if e.code in (404, 429):
-                    break
-                raise
-    raise last
+    if client is not None:
+        base_model = (s.gemini_model or "gemini-2.5-flash").strip()
+        fb = [m.strip() for m in (s.gemini_fallback_models or "gemini-2.5-flash,gemini-2.0-flash").split(",") if m.strip()]
+        models = [base_model] + [m for m in fb if m != base_model]
+        for mi, m in enumerate(models):
+            for attempt in range(3 if mi == 0 else 2):
+                try:
+                    return client.models.generate_content(model=m, **kw)
+                except errors.APIError as e:
+                    last = e
+                    if e.code in (500, 502, 503, 504):
+                        time.sleep(1.5 * (attempt + 1))
+                        continue
+                    if e.code in (400, 401, 403, 404, 429):
+                        break
+                    raise
+    # Automatic Cloudflare Workers AI fallback when GEMINI_API_KEY is missing/invalid/exhausted
+    if isinstance(contents, str):
+        return _cloudflare_llm(contents, cfg)
+    if last is not None:
+        raise last
+    raise HTTPException(503, "Please set a valid GEMINI_API_KEY (starts with AIza...) in backend/.env.")
 
 
 def pick_voice(tone, lang, gender=None):

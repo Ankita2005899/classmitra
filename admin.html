@@ -17,7 +17,7 @@ h2{margin:0 0 4px;font-size:1.2rem}p{margin:0}
 .top .navbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:9px;text-decoration:none;font:700 .88rem "Bricolage Grotesque",sans-serif;border:1.5px solid var(--line);color:var(--ink);background:#fff;transition:.15s}
 .top .navbtn:hover{border-color:var(--board);transform:translateY(-1px)}
 .top .navbtn.go{background:var(--board);border-color:var(--board);color:#fff}
-.top .navbtn.mark{background:var(--mark);border-color:var(--mark);color:#2a1d00}
+.top .navbtn.mark{background:var(--mark);border-color:var(--mark);color:var(--mark-ink,#2a1d00)}
 .lec-actions{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
 .lec-actions a{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
 main{max-width:1320px;margin:0 auto;padding:24px}
@@ -44,7 +44,7 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--board)}
 details{border:1.5px solid var(--line);border-radius:10px;padding:9px 12px}summary{cursor:pointer;font-weight:600}
 .rolls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.rolls span{background:#fde8e4;color:var(--alert);border-radius:7px;padding:2px 9px;font-size:.85rem;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:.92rem}th{text-align:left;color:var(--muted);font-weight:500;padding:6px 4px}td{padding:7px 4px;border-top:1px solid var(--line)}
-.btn{border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer;background:var(--mark);color:#2a1d00;transition:transform .15s}.btn:hover{transform:translateY(-2px)}.btn:active{transform:scale(.97)}
+.btn{border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer;background:var(--mark);color:var(--mark-ink,#2a1d00);transition:transform .15s}.btn:hover{transform:translateY(-2px)}.btn:active{transform:scale(.97)}
 .btn.g{background:#fff;border:1.5px solid var(--line);color:var(--ink)}.btn.sm{padding:5px 11px;font-size:13px}
 .tg{border:0;border-radius:99px;padding:3px 12px;font:600 .8rem inherit;font-family:inherit;cursor:pointer}.tg.y{background:#e2f3ea;color:var(--ok)}.tg.n{background:#fde8e4;color:var(--alert)}
 .drop{display:grid;place-items:center;text-align:center;padding:22px 12px;border:2px dashed var(--line);border-radius:12px;background:var(--paper);cursor:pointer;margin:10px 0}.drop:hover,.drop.over{border-color:var(--board);background:#e4efed}.drop span{color:var(--muted);font-size:.88rem}
@@ -91,7 +91,15 @@ textarea{width:100%;resize:vertical}
 .add{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.add input{flex:1;min-width:120px}
 .li{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.big{font:800 2rem "Bricolage Grotesque";color:var(--ok)}
 .d small.c{font-size:.72rem;font-weight:500;color:var(--muted)}.d{min-height:56px}
-.sc{font-size:.75rem;color:var(--muted)}</style>
+.sc{font-size:.75rem;color:var(--muted)}
+.lwrap{max-width:1320px;margin:0 auto 28px;padding:0 24px}
+.lrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0 14px}
+.lrow input{flex:1;min-width:260px}
+.scard{border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:10px;background:var(--paper)}
+.shd{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.spills{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.spill{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:.78rem;font-weight:600}
+</style>
+<script src="static/theme.js"></script>
 <script>
 (function(){try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');
 if(!u||!t||u.role!=='admin'){location.replace('login.html');return}
@@ -101,7 +109,19 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 </head>
 <body>
 <header class="top"><a class="brand" href="admin.html#/"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e8a317"/><path d="M26 13A10 10 0 1 0 26 27" fill="none" stroke="#1f4d4a" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="20" r="3.2" fill="#1f4d4a"/></svg>ClassMitra</a><a class="navbtn go" id="topStudioLink" href="lecture-studio.html">🎬 Lecture Studio (PPT &amp; Video)</a><a class="navbtn mark" id="topBoardLink" href="smartboard.html">📺 Smart TV Board</a><span class="hi" id="hi">Admin dashboard</span><a class="out" href="login.html">Log out</a></header>
-<main id="app"></main><div class="tv" id="tv" hidden><div class="tbox" role="dialog" aria-modal="true" aria-label="AI teacher"><button class="x" id="tclose" aria-label="Close">&times;</button>
+<main id="app"></main>
+<section class="lwrap" aria-label="Bottom Student Lookup">
+  <div class="card" id="stuLookupCard">
+    <h2>Student Deep Lookup (Department · Year · Division · Name / Roll No)</h2>
+    <p class="sub">Search by department (<code>COMP</code>), department + name (<code>COMP Riya</code>), or specific year, division &amp; student/roll (<code>COMP FE A Riya</code> or <code>COMP FE A 21</code>) to inspect attendance and every submitted assignment or activity.</p>
+    <div class="lrow">
+      <input type="text" id="lookupInput" placeholder="Type e.g. COMP  or  COMP Riya  or  COMP FE A 21">
+      <button class="btn go" id="lookupBtn">Lookup Student Data</button>
+    </div>
+    <div id="lookupResults"><div class="empty">Enter a department, name, year, division, or roll number above to view complete student records.</div></div>
+  </div>
+</section>
+<div class="tv" id="tv" hidden><div class="tbox" role="dialog" aria-modal="true" aria-label="AI teacher"><button class="x" id="tclose" aria-label="Close">&times;</button>
 <div class="stage" id="stage"><svg id="av" viewBox="0 0 220 260" role="img" aria-label="Teacher avatar"><ellipse cx="110" cy="252" rx="70" ry="7" fill="rgba(0,0,0,.15)"/>
 <path d="M44 252Q44 172 110 166Q176 172 176 252Z" fill="#e8a317"/><path d="M92 166L110 196L128 166" fill="none" stroke="#b97f0c" stroke-width="3"/>
 <path d="M62 190Q50 215 56 240" stroke="#f1c9a5" stroke-width="14" fill="none" stroke-linecap="round"/>
@@ -123,7 +143,7 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 const $=s=>document.querySelector(s),J=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},P2=n=>String(n).padStart(2,'0');
 const DEPT=[['COMP','Computer Engineering'],['IT','Information Technology'],['AIDS','AI and Data Science'],['ENTC','Electronics and Telecommunication'],['MECH','Mechanical Engineering'],['CIVIL','Civil Engineering'],['ELEC','Electrical Engineering']];
 const YEAR=[['FE','First Year'],['SE','Second Year'],['TE','Third Year'],['BE','Fourth Year']],DIV=['A','B','C','D'],SUB=[1,2,3,4,5].map(n=>'Subject '+n),SLOT=[[9,10],[10,11],[11,12],[12,13],[14,15]];
-let tab='students',sub=0,day=null,demo='',store={},q='';
+let tab='students',sub=0,day=null,demo='',store={},q='',attSubIdx=0,realStudents=[],subScope='mine',adminSubsData={allocated_subjects:[],submissions:[]},staffData={current_admin:{},staff_list:[],allocations:[]};
 try{const u=J('cm_user',null);if(u&&u.name)$('#hi').textContent='Hi, '+u.name.split(' ')[0]}catch(e){}
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)};
 const rng=s=>{let a=0;for(const c of s)a=(a*31+c.charCodeAt(0))>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
@@ -147,8 +167,24 @@ for(let d=1;d<=days;d++){if(new Date(y,m,d).getDay()===0){o+=`<div class="d off"
 const t=SUB.map((_,i)=>taken(d,i)),c=t.filter(Boolean).length,av=c?Math.round(t.reduce((a,v,i)=>a+(v?cnt(d,i):0),0)/c):0;o+=`<button class="d ${c===5?'ok':c===0?'no':'part'} ${day===d?'sel':''}" data-d="${d}">${d}<small>${c===5?'&#10003;':c===0?'&#10007;':'&#189;'}</small><small class="c">${c?av+' present':'none'}</small></button>`}
 let det='<p class="dd">Click a day to see each lecture and how many students were present.</p>';if(day)det=`<p class="dd"><b>${day} ${n.toLocaleString('en',{month:'long'})}</b><br>${SUB.map((s,i)=>taken(day,i)?`${s}: <b style="color:var(--ok)">completed &#10003;</b> · ${cnt(day,i)} of 60 present`:`${s}: <b style="color:var(--alert)">not taken &#10007;</b>`).join('<br>')}</p>`;
 return`<section class="card"><h2>Lecture calendar</h2><p class="sub">${n.toLocaleString('en',{month:'long',year:'numeric'})}. A tick means all lectures were completed. The number is the average students present.</p><div class="cal">${o}</div>${det}</section>`}
-function body(){const d=D();
-if(tab==='students'){const r=d.students.filter(s=>(s.name+s.roll).toLowerCase().includes(q.toLowerCase()));return`<div class="add" style="margin:0 0 10px"><input type="text" id="sq" placeholder="Search by name or roll number" value="${q}"></div><div class="scroll"><table><tr><th>Roll</th><th>Name</th><th>Attendance</th><th></th></tr>${r.map(s=>`<tr><td>${P2(s.roll)}</td><td>${s.name}</td><td>${s.att}%</td><td><button class="btn g sm" data-rm="${s.roll}">Remove</button></td></tr>`).join('')||'<tr><td colspan="4">No student found.</td></tr>'}</table></div><p class="sub" style="margin-top:8px">${d.students.length} students in this division.</p><div class="add"><input type="text" id="sn" placeholder="New student name"><input type="text" id="sr" placeholder="Roll no" style="max-width:100px;flex:0 0 100px"><button class="btn" id="sa">Add student</button></div>`}
+function body(){const d=D(),p=path();
+if(tab==='students'){
+const rows=realStudents.filter(s=>(s.name+s.roll_number+s.email).toLowerCase().includes(q.toLowerCase()));
+const curSub='Subject '+(attSubIdx+1);
+return`<div class="add" style="margin:0 0 10px;align-items:center"><input type="text" id="sq" placeholder="Search registered student by name or roll number" value="${esc(q)}"><select id="attSubSel" aria-label="Attendance Subject">${[1,2,3,4,5,6].map((n,i)=>`<option value="${i}" ${i===attSubIdx?'selected':''}>Subject ${n}</option>`).join('')}</select></div>
+<div class="scroll"><table><tr><th>Roll</th><th>Name</th><th>Attendance</th><th>Subs</th><th>Admin Attendance (${esc(curSub)})</th></tr>${rows.map(s=>`<tr><td>${esc(s.roll_number)}</td><td><b>${esc(s.name)}</b><br><small style="color:var(--muted)">${esc(s.department)} · Div ${esc(s.division)}</small></td><td><b>${s.pct}%</b> (${s.present}/${s.total})</td><td>${s.submissions_count}</td><td style="white-space:nowrap"><button class="btn sm" data-attp="${s.id}" data-r="${esc(s.roll_number)}" data-n="${esc(s.name)}">+1 Present</button> <button class="btn g sm" data-atta="${s.id}" data-r="${esc(s.roll_number)}" data-n="${esc(s.name)}">+1 Absent</button></td></tr>`).join('')||'<tr><td colspan="5">No registered students in this division yet (or add manually below).</td></tr>'}</table></div>
+<p class="sub" style="margin-top:8px">${rows.length} registered student(s) in ${p[0]} ${p[2]} · Only Admin &amp; Staff can increase attendance here.</p>
+<div class="add"><input type="text" id="sn" placeholder="Student name (or roll credit)"><input type="text" id="sr" placeholder="Roll no" style="max-width:100px;flex:0 0 100px"><button class="btn" id="sa">+1 Present by Roll</button></div>`}
+if(tab==='subs'){
+const subs=adminSubsData.submissions||[],tok=encodeURIComponent(localStorage.getItem('cm_token')||'');
+const alloc=(adminSubsData.allocated_subjects||[]);
+return`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><p class="sub" style="margin:0">${subScope==='mine'?'Showing submissions routed to your allocated subjects'+(alloc.length?' ('+alloc.map(a=>esc(a.subject)+' '+esc(a.department)).join(', ')+')':' (allocate subjects in Staff tab)'):'Showing all student submissions'}</p><button class="btn g sm" id="toggleSubScope">${subScope==='mine'?'Show All Subjects':'My Subjects Only'}</button></div>
+<div class="scroll" style="padding:8px 12px">${subs.length?subs.map(s=>`<div class="fr"><div><b>${esc(s.item_title)}</b> <span class="tg y">${esc(s.submission_type)}</span><small><b>${esc(s.student_name)}</b> · Roll ${esc(s.roll_number)} · ${esc(s.department)}/${esc(s.year)}/${esc(s.division)} · ${esc(s.college)} · Subject: <b>${esc(s.subject)}</b> · Teacher: ${esc(s.allocated_teacher_name||'Unassigned')}</small></div><div class="fa">${s.link_url?`<a class="btn g sm" style="text-decoration:none" href="${esc(s.link_url)}" target="_blank" rel="noopener">🔗 Open Link</a>`:''}${s.file_name?`<a class="btn go sm" style="text-decoration:none" href="${API}/api/manage/submissions/${s.id}/download?token=${tok}" download="${esc(s.file_name)}">📥 ${esc(s.file_name)} (${fsize(s.size)})</a>`:''}</div></div>`).join(''):'<div class="empty">No submissions in this view yet.</div>'}</div>`}
+if(tab==='staff'){
+const sl=staffData.staff_list||[],al=staffData.allocations||[];
+return`<p class="sub">Allocate enrolled staff members to specific subjects so student assignments &amp; activities route straight to the assigned teacher.</p>
+<div class="add" style="margin:0 0 12px"><select id="stfEmail" aria-label="Staff Member">${sl.map(u=>`<option value="${esc(u.email)}">${esc(u.name)} (${esc(u.designation||'Staff')})</option>`).join('')}</select><select id="stfSub" aria-label="Subject">${[1,2,3,4,5,6].map(n=>`<option value="Subject ${n}">Subject ${n}</option>`).join('')}</select><select id="stfDept" aria-label="Department"><option value="ALL">ALL Depts</option>${DEPT.map(x=>`<option value="${x[0]}" ${p[0]===x[0]?'selected':''}>${x[0]}</option>`).join('')}</select><select id="stfYear" aria-label="Year"><option value="ALL">ALL Years</option>${YEAR.map(x=>`<option value="${x[0]}" ${p[1]===x[0]?'selected':''}>${x[0]}</option>`).join('')}</select><select id="stfDiv" aria-label="Division"><option value="ALL">ALL Divs</option>${DIV.map(x=>`<option value="${x}" ${p[2]===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn go" id="stfAddBtn">Assign Staff</button></div>
+<div class="scroll" style="padding:8px 12px">${al.length?al.map(a=>`<div class="fr"><div><b>${esc(a.staff_name)}</b> · ${esc(a.subject)}<small>${esc(a.staff_email)} · ${esc(a.department)}/${esc(a.year)}/${esc(a.division)}</small></div><button class="btn g sm" data-delalloc="${a.id}">Remove</button></div>`).join(''):'<div class="empty">No staff subject allocations yet.</div>'}</div>`}
 if(tab==='notes'||tab==='act'){const L=d[tab][sub],w=tab==='notes'?'note':'activity';return`<select id="ns" aria-label="Subject">${SUB.map((s,i)=>`<option value="${i}" ${i===sub?'selected':''}>${s}</option>`).join('')}</select><div style="margin-top:8px">${L.map(x=>`<div class="li"><span>${x}</span><span class="tg y">Provided</span></div>`).join('')||'<p class="sub">Nothing provided yet.</p>'}</div><div class="add"><input type="text" id="ni" placeholder="Title of the new ${w}"><button class="btn" data-add="${tab}">Add ${w}</button></div>`}
 if(tab==='pres'){const n=now(),h=n.getHours()+n.getMinutes()/60;return`<p class="sub">Today's lectures and students present.</p>${SUB.map((s,i)=>{const st=h>=SLOT[i][1]?'done':h>=SLOT[i][0]?'live':'next',c=cnt(n.getDate(),i);return`<div class="sj"><div class="sjh"><span>${s} · ${P2(SLOT[i][0])}:00</span><em>${st==='next'?'Upcoming':st==='live'?'Going on · '+c+'/60':'Completed · '+c+'/60'}</em></div>${st==='next'?'':`<div class="meter" style="background:#e3e9e6"><i style="width:${Math.round(c*100/60)}%;background:var(--ok)"></i></div><div class="sjf">${60-c} absent</div>`}</div>`}).join('')}`}
 if(tab==='prog'){const sy=Math.round(d.sb.reduce((a,x)=>a+x,0)*10/SUB.length);return`<p class="sub">${sy}% of the syllabus is complete.</p>${d.sb.map((x,i)=>`<div class="sj"><div class="sjh"><span>${SUB[i]}</span><em>${x*10}% complete</em></div><div class="tp">${Array.from({length:10},(_,j)=>`<i class="${j<x?'on':''}"></i>`).join('')}</div><div class="sjf">${x} of 10 topics covered</div></div>`).join('')}<div class="stats" style="margin-top:12px"><div class="st"><b>${60-d.rolls.length}</b><span>Submitted</span></div><div class="st bad"><b>${d.rolls.length}</b><span>Defaulters</span></div><div class="st"><b>${Math.round((60-d.rolls.length)*100/60)}%</b><span>Completion</span></div></div><details><summary>Defaulter students (Assignment 2)</summary><div class="rolls">${d.rolls.map(n=>`<span>Roll ${P2(n)}</span>`).join('')}</div><button class="btn sm" id="rem">Send reminder</button></details>`}
@@ -164,8 +200,8 @@ let html=`<div class="crumb">${cr.join(' &rsaquo; ')}</div>${annHtml()}<div clas
 if(L<3){const items=L===0?DEPT.map(d=>`<a class="opt" href="#/${d[0]}"><div class="bd">${d[0]}</div><div><b>${d[1]}</b><span>4 years · 960 students</span></div></a>`):L===1?YEAR.map(y=>`<a class="opt" href="#/${p[0]}/${y[0]}"><div class="bd">${y[0]}</div><div><b>${y[1]}</b><span>4 divisions · 240 students</span></div></a>`):DIV.map(v=>`<a class="opt" href="#/${p[0]}/${p[1]}/${v}"><div class="bd">${v}</div><div><b>Division ${v}</b><span>60 students</span></div></a>`);
 html+=`<section class="card body"><h2>${L===0?'Departments':L===1?dn[1]:yn[1]+' divisions'}</h2><p class="sub">${L===0?'Pick a department.':L===1?'Pick a year.':'Pick a division.'}</p><div class="opts">${items.join('')}</div></section><div class="col">${ttCard(L===0?'Complete timetable':L===1?dn[0]+' timetable':dn[0]+' '+yn[0]+' timetable')}${lecHubCard()}</div></div>`}
 else html+=`<div class="col">${ttCard('Timetable: '+p[0]+' '+p[1]+' '+p[2])}${filesCard()}${lecHubCard()}</div><div class="col"><section class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h2>Now in ${p[1]} ${p[2]}</h2><select id="demo" aria-label="Demo time"><option value="">Real time</option><option value="run" ${demo==='run'?'selected':''}>Demo: lecture running</option><option value="end" ${demo==='end'?'selected':''}>Demo: lecture completed</option></select></div><div id="now">${nowHtml()}</div></section>
-<section class="card"><h2>Manage ${p[0]} ${p[1]} ${p[2]}</h2><div class="tabs">${[['students','Students'],['lec','Lectures'],['notes','Notes'],['act','Activities'],['pres','Presentees'],['prog','Progress'],['msg','Messages']].map(t=>`<button class="tab ${t[0]===tab?'on':''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb">${body()}</div></section><div id="cal">${calHtml()}</div></div></div>`;
-$('#app').innerHTML=html;tt();loadLectureStorage();if(L===3)loadFiles()}
+<section class="card"><h2>Manage ${p[0]} ${p[1]} ${p[2]}</h2><div class="tabs">${[['students','Students & Attendance'],['subs','Submissions'],['staff','Staff & Subjects'],['lec','Lectures'],['notes','Notes'],['act','Activities'],['pres','Presentees'],['prog','Progress'],['msg','Messages']].map(t=>`<button class="tab ${t[0]===tab?'on':''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb">${body()}</div></section><div id="cal">${calHtml()}</div></div></div>`;
+$('#app').innerHTML=html;tt();loadLectureStorage();if(L===3){loadFiles();loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations()}}
 
 /* ---------- Lesson files and the AI teacher ---------- */
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
@@ -212,6 +248,27 @@ async function toggleAssetPub(id){const r=await fetch(API+'/api/lectures/assets/
 async function delLec(id){if(!confirm('Delete this lecture record?'))return;const r=await fetch(API+'/api/lectures/'+id,{method:'DELETE',headers:AH()});if(r.ok){toast('Lecture deleted');loadLectureStorage()}}
 async function delAsset(id){if(!confirm('Delete this file from storage?'))return;const r=await fetch(API+'/api/lectures/assets/'+id,{method:'DELETE',headers:AH()});if(r.ok){toast('File deleted from storage');loadLectureStorage()}}
 async function watchFile(id){try{const r=await fetch(API+'/api/files/'+id+'/explanation',{headers:AH()});if(!r.ok){toast(await detail(r));return}openTeacher(await r.json())}catch(e){toast('Cannot reach the server.')}}
+async function loadAdminStudents(){const p=path();if(p.length<3)return;try{const r=await fetch(`${API}/api/manage/admin/students?department=${encodeURIComponent(p[0])}&division=${encodeURIComponent(p[2])}`,{headers:AH()});if(r.ok){realStudents=await r.json();if(tab==='students'&&$('#tb'))$('#tb').innerHTML=body()}}catch(e){}}
+async function markAdminAtt(studentId,roll,name,presentDelta,totalDelta,subj){const p=path();const bodyObj={student_id:studentId||null,roll_number:roll||'',student_name:name||'',department:p[0]||'COMP',year:p[1]||'FE',division:p[2]||'A',subject:subj||('Subject '+(attSubIdx+1)),present_delta:presentDelta,total_delta:totalDelta};
+ const r=await fetch(API+'/api/manage/admin/attendance',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify(bodyObj)});
+ if(!r.ok){toast(await detail(r));return}const res=await r.json();toast(`${res.subject}: ${res.present}/${res.total}`);await loadAdminStudents();if($('#lookupInput')&&$('#lookupInput').value.trim())runStudentLookup()}
+async function loadAdminSubmissions(){try{const r=await fetch(`${API}/api/manage/admin/submissions?scope=${encodeURIComponent(subScope)}`,{headers:AH()});if(r.ok){adminSubsData=await r.json();if(tab==='subs'&&$('#tb'))$('#tb').innerHTML=body()}}catch(e){}}
+async function loadStaffAllocations(){try{const r=await fetch(API+'/api/manage/admin/staff',{headers:AH()});if(r.ok){staffData=await r.json();if(tab==='staff'&&$('#tb'))$('#tb').innerHTML=body()}}catch(e){}}
+async function assignStaff(){const bodyObj={staff_email:$('#stfEmail').value,subject:$('#stfSub').value,department:$('#stfDept').value,year:$('#stfYear').value,division:$('#stfDiv').value};
+ const r=await fetch(API+'/api/manage/admin/staff',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify(bodyObj)});
+ if(!r.ok){toast(await detail(r));return}toast('Staff allocated to '+bodyObj.subject);loadStaffAllocations()}
+async function delAllocation(id){const r=await fetch(API+'/api/manage/admin/staff/'+id,{method:'DELETE',headers:AH()});if(r.ok){toast('Allocation removed');loadStaffAllocations()}}
+async function runStudentLookup(){const qv=($('#lookupInput').value||'').trim(),box=$('#lookupResults');if(!box)return;if(!qv){box.innerHTML='<div class="empty">Enter a department, name, year, division, or roll number above.</div>';return}
+ box.innerHTML='<p class="sub">Searching records…</p>';
+ try{const r=await fetch(`${API}/api/manage/admin/student-lookup?q=${encodeURIComponent(qv)}`,{headers:AH()});if(!r.ok){box.innerHTML='<div class="empty">'+esc(await detail(r))+'</div>';return}
+ const d=await r.json(),tok=encodeURIComponent(localStorage.getItem('cm_token')||''),ps=d.parsed||{};
+ const hdr=`<div class="spills"><span class="spill">Matched: ${d.count} student(s)</span>${ps.department?`<span class="spill">Dept: ${esc(ps.department)}</span>`:''}${ps.year?`<span class="spill">Year: ${esc(ps.year)}</span>`:''}${ps.division?`<span class="spill">Div: ${esc(ps.division)}</span>`:''}${ps.query?`<span class="spill">Filter: ${esc(ps.query)}</span>`:''}</div>`;
+ if(!d.students||!d.students.length){box.innerHTML=hdr+'<div class="empty">No matching students found for that query.</div>';return}
+ box.innerHTML=hdr+d.students.map(item=>{const st=item.student,at=item.attendance_summary||{};
+   const attList=(item.attendance_by_subject||[]).map(x=>`<span class="spill">${esc(x.subject)}: ${x.present}/${x.total}</span>`).join('');
+   const subRows=(item.submissions||[]).map(s=>`<div class="fr"><div><b>${esc(s.item_title)}</b> <span class="tg y">${esc(s.submission_type)}</span><small>${esc(s.subject)} · ${esc(s.department)}/${esc(s.year)}/${esc(s.division)} · Staff: ${esc(s.allocated_teacher_name||'Unassigned')}</small></div><div class="fa">${s.link_url?`<a class="btn g sm" style="text-decoration:none" href="${esc(s.link_url)}" target="_blank" rel="noopener">🔗 Link</a>`:''}${s.file_name?`<a class="btn go sm" style="text-decoration:none" href="${API}/api/manage/submissions/${s.id}/download?token=${tok}" download="${esc(s.file_name)}">📥 ${esc(s.file_name)}</a>`:''}</div></div>`).join('')||'<p class="sub" style="margin:6px 0 0">No assignments or activities submitted yet.</p>';
+   return`<div class="scard"><div class="shd"><div><b>${esc(st.name)}</b> <span class="tg y">Roll ${esc(st.roll_number)}</span><br><small style="color:var(--muted)">${esc(st.department)} · Div ${esc(st.division)} · ${esc((st.years||[]).join(', ')||'FE')} · ${esc(st.college)} · ${esc(st.email)}</small></div><div><b>Attendance: ${at.pct||0}%</b> (${at.present||0}/${at.total||0}) · <b>${item.assignments_count}</b> Assignments · <b>${item.activities_count}</b> Activities <button class="btn sm" data-lkatt="${st.id}" data-r="${esc(st.roll_number)}" data-n="${esc(st.name)}" data-dept="${esc(st.department)}" data-div="${esc(st.division)}" data-yr="${esc((st.years&&st.years[0])||'FE')}">+1 Present</button></div></div><div class="spills">${attList}</div>${subRows}</div>`}).join('')}
+ catch(e){box.innerHTML='<div class="empty">Cannot reach the server.</div>'}}
 /* the teacher: speaks with the browser voice and moves while speaking */
 let LS=[],ti=0,playing=false,run=0,mouthT=null;
 const syn=window.speechSynthesis;
@@ -235,16 +292,23 @@ if(x=g('[data-mv]')){makeVideo(+x.dataset.mv);return}if(x=g('[data-pv]')){playVi
 if(g('#tclose')){closeTeacher();return}if(g('#tprev')){if(ti>0){ti--;showSec();if(playing)talk()}return}
 if(g('#tnext')){if(ti<LS.length-1){ti++;showSec();if(playing)talk()}return}
 if(g('#tplay')){playing=!playing;showSec();if(playing)talk();else stopTalk();return}
-if(x=g('[data-tab]')){tab=x.dataset.tab;q='';$('#tb').innerHTML=body();if(tab==='lec')loadLectureStorage();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b===x));return}
+if(x=g('[data-tab]')){tab=x.dataset.tab;q='';$('#tb').innerHTML=body();if(tab==='lec')loadLectureStorage();if(tab==='students')loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b===x));return}
+if(x=g('[data-attp]')){markAdminAtt(+x.dataset.attp,x.dataset.r,x.dataset.n,1,1);return}
+if(x=g('[data-atta]')){markAdminAtt(+x.dataset.atta,x.dataset.r,x.dataset.n,0,1);return}
+if(x=g('[data-lkatt]')){const bodyObj={student_id:+x.dataset.lkatt,roll_number:x.dataset.r,student_name:x.dataset.n,department:x.dataset.dept,year:x.dataset.yr||'FE',division:x.dataset.div||'A',subject:'Subject 1',present_delta:1,total_delta:1};fetch(API+'/api/manage/admin/attendance',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify(bodyObj)}).then(r=>r.ok?r.json():null).then(res=>{if(res){toast(`Marked +1 Present (${res.present}/${res.total})`);runStudentLookup();loadAdminStudents()}});return}
+if(g('#toggleSubScope')){subScope=subScope==='mine'?'all':'mine';loadAdminSubmissions();return}
+if(g('#stfAddBtn')){assignStaff();return}
+if(x=g('[data-delalloc]')){delAllocation(+x.dataset.delalloc);return}
+if(g('#lookupBtn')){runStudentLookup();return}
 if(x=g('[data-d]')){day=+x.dataset.d;$('#cal').innerHTML=calHtml();return}
-if(x=g('[data-rm]')){const d=D();d.students=d.students.filter(s=>s.roll!==+x.dataset.rm);$('#tb').innerHTML=body();return}
-if(g('#sa')){const n=$('#sn').value.trim(),r=parseInt($('#sr').value,10);if(!n||!r)return toast('Enter the name and roll number.');const d=D();if(d.students.some(s=>s.roll===r))return toast('This roll number already exists.');d.students.push({roll:r,name:n,att:0});d.students.sort((a,b)=>a.roll-b.roll);$('#tb').innerHTML=body();toast('Student added');return}
+if(g('#sa')){const n=$('#sn').value.trim(),r=$('#sr').value.trim();if(!r)return toast('Enter roll number.');markAdminAtt(null,r,n,1,1);return}
 if(x=g('[data-add]')){const t=$('#ni').value.trim();if(!t)return toast('Write the title first.');D()[x.dataset.add][sub].push(t);$('#tb').innerHTML=body();toast('Added');return}
 if(g('#rem'))return toast('Reminder sent to '+D().rolls.length+' students (demo).');
 if(g('#rm')){localStorage.removeItem('cm_timetable_'+(path().join('-')||'COLLEGE'));tt();return}
 if(g('#clr')){localStorage.removeItem('cm_feedback');$('#tb').innerHTML=body();return}
 if(g('#post')){const t=$('#at').value.trim();if(!t)return toast('Write the announcement first.');const a=J('cm_announcements',[]);a.unshift({text:t,scope:scope(),ts:Date.now()});localStorage.setItem('cm_announcements',JSON.stringify(a));const s=$('#app .card');page();toast('Announcement posted')}});
-document.addEventListener('change',e=>{if(e.target.id==='ffile'){upFile(e.target.files[0]);e.target.value=''}if(e.target.id==='demo'){demo=e.target.value;page()}if(e.target.id==='ns'){sub=+e.target.value;$('#tb').innerHTML=body()}if(e.target.id==='file'){save(e.target.files[0]);e.target.value=''}});
+document.addEventListener('change',e=>{if(e.target.id==='ffile'){upFile(e.target.files[0]);e.target.value=''}if(e.target.id==='attSubSel'){attSubIdx=+e.target.value;$('#tb').innerHTML=body();return}if(e.target.id==='demo'){demo=e.target.value;page()}if(e.target.id==='ns'){sub=+e.target.value;$('#tb').innerHTML=body()}if(e.target.id==='file'){save(e.target.files[0]);e.target.value=''}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='lookupInput'){e.preventDefault();runStudentLookup()}});
 document.addEventListener('input',e=>{if(e.target.id==='sq'){q=e.target.value;const p=e.target.selectionStart;$('#tb').innerHTML=body();const i=$('#sq');i.focus();i.setSelectionRange(p,p)}});
 document.addEventListener('dragover',e=>{if(e.target.closest('#fdrop')){e.preventDefault();$('#fdrop').classList.add('over')}});document.addEventListener('dragleave',e=>{if(e.target.closest('#fdrop'))$('#fdrop').classList.remove('over')});
 document.addEventListener('drop',e=>{if(e.target.closest('#fdrop')){e.preventDefault();$('#fdrop').classList.remove('over');upFile(e.dataTransfer.files[0])}});

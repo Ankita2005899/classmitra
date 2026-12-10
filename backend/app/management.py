@@ -1,0 +1,462 @@
+"""Strict Admin vs Student Management:
+- Student attendance (view-only for students; Admins update/increment attendance)
+- Universal Assignment & Activity submissions (any file format and/or link, tagged with full student identity)
+- Staff Subject Allocation & routed Staff Inbox
+- Admin Deep Student Lookup (Department / Year / Division / Name / Roll search)
+"""
+import re
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .config import get_settings
+from .db import (
+    Admin, Base, StaffAllocation, Student, StudentAttendance, StudentSubmission,
+    engine, get_db,
+)
+from .lectures import _decode_user
+
+router = APIRouter(prefix="/api/manage", tags=["management"])
+SUBMISSION_DIR = Path(__file__).resolve().parents[1] / "uploads" / "submissions"
+_tables_ok = False
+
+DEPT_ALIASES = {
+    "COMP": "COMP", "COMPUTER": "COMP", "CS": "COMP",
+    "IT": "IT",
+    "AIDS": "AIDS", "AI": "AIDS", "DS": "AIDS",
+    "ENTC": "ENTC", "ETC": "ENTC", "ELECTRONICS": "ENTC",
+    "MECH": "MECH", "MECHANICAL": "MECH",
+    "CIVIL": "CIVIL",
+    "ELEC": "ELEC", "ELECTRICAL": "ELEC",
+}
+YEAR_SET = {"FE", "SE", "TE", "BE"}
+DIV_SET = {"A", "B", "C", "D"}
+DEFAULT_SUBS = ["Subject 1", "Subject 2", "Subject 3", "Subject 4", "Subject 5", "Subject 6"]
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def _ensure():
+    global _tables_ok
+    if not _tables_ok:
+        Base.metadata.create_all(bind=engine)
+        _tables_ok = True
+
+
+def _admin(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> Admin:
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if role != "admin" or not user:
+        raise HTTPException(401, "Please log in as an admin.")
+    return user
+
+
+def _student(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> Student:
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if role != "student" or not user:
+        raise HTTPException(401, "Please log in as a student.")
+    return user
+
+
+def _dept_code(val: str | None) -> str:
+    s = re.sub(r"[^A-Za-z]", "", (val or "").upper())
+    if s in DEPT_ALIASES:
+        return DEPT_ALIASES[s]
+    for k, v in DEPT_ALIASES.items():
+        if k in s:
+            return v
+    return (val or "COMP").strip()[:20].upper()
+
+
+def _sub_out(s: StudentSubmission) -> dict:
+    return {
+        "id": s.id,
+        "student_id": s.student_id,
+        "student_name": s.student_name,
+        "roll_number": s.roll_number,
+        "college": s.college,
+        "department": s.department,
+        "year": s.year,
+        "division": s.division,
+        "submission_type": s.submission_type,
+        "item_title": s.item_title,
+        "subject": s.subject,
+        "allocated_admin_id": s.allocated_admin_id,
+        "allocated_teacher_name": s.allocated_teacher_name,
+        "link_url": s.link_url,
+        "file_name": s.original_name,
+        "size": s.size_bytes,
+        "submitted_at": s.submitted_at.isoformat() if s.submitted_at else "",
+    }
+
+
+def _find_allocated_staff(db: Session, college: str, subject: str, dept: str, div: str):
+    allocs = db.scalars(select(StaffAllocation).where(StaffAllocation.college == college)).all()
+    subj_l = (subject or "").strip().lower()
+    d_code = _dept_code(dept)
+    dv = (div or "A").strip().upper()
+    best = None
+    best_score = -1
+    for al in allocs:
+        if al.subject.strip().lower() != subj_l:
+            continue
+        score = 1
+        al_d = _dept_code(al.department) if al.department != "ALL" else "ALL"
+        if al_d == d_code:
+            score += 4
+        elif al.department != "ALL":
+            continue
+        if al.division.upper() == dv:
+            score += 2
+        elif al.division.upper() != "ALL":
+            continue
+        if score > best_score:
+            best_score, best = score, al
+    if best:
+        return best.admin_id, best.staff_name
+    # Fallback: match any Admin in the same college whose departments include this dept/subject
+    admins = db.scalars(select(Admin).where(Admin.college == college)).all()
+    for a in admins:
+        if subj_l in (a.departments or "").lower() or d_code.lower() in (a.departments or "").lower():
+            return a.id, a.name
+    return None, "Unassigned Staff"
+
+
+# ================= STUDENT ENDPOINTS (Attendance View-Only + Universal Submissions) =================
+@router.get("/student/overview")
+def student_overview(student: Student = Depends(_student), db: Session = Depends(get_db)):
+    """Read-only attendance + student profile + submitted assignments/activities."""
+    att_rows = db.scalars(select(StudentAttendance).where(StudentAttendance.student_id == student.id)).all()
+    by_sub = {r.subject: {"subject": r.subject, "present": r.present_count, "total": r.total_count} for r in att_rows}
+    attendance = [by_sub.get(s, {"subject": s, "present": 0, "total": 0}) for s in DEFAULT_SUBS]
+    for k, v in by_sub.items():
+        if k not in DEFAULT_SUBS:
+            attendance.append(v)
+
+    subs = db.scalars(
+        select(StudentSubmission).where(StudentSubmission.student_id == student.id).order_by(StudentSubmission.id.desc())
+    ).all()
+    return {
+        "student": {
+            "id": student.id,
+            "name": student.name,
+            "roll_number": student.roll_number,
+            "college": student.college,
+            "department": student.department,
+            "division": student.division,
+            "email": student.email,
+        },
+        "attendance": attendance,
+        "submissions": [_sub_out(s) for s in subs],
+    }
+
+
+@router.post("/student/submit", status_code=201)
+async def student_submit(
+    submission_type: str = Form(default="assignment"),
+    subject: str = Form(...),
+    item_title: str = Form(...),
+    link_url: str = Form(default=""),
+    year: str = Form(default="FE"),
+    file: UploadFile | None = File(default=None),
+    student: Student = Depends(_student),
+    db: Session = Depends(get_db),
+):
+    """Allow student to submit ANY file format and/or link for an Assignment or Activity, routed to subject staff."""
+    link_clean = (link_url or "").strip()[:500]
+    has_file = bool(file and file.filename)
+    if not link_clean and not has_file:
+        raise HTTPException(422, "Please attach any file or paste a submission link.")
+
+    orig_name, stored_name, ctype, size = "", "", "", 0
+    if has_file:
+        SUBMISSION_DIR.mkdir(parents=True, exist_ok=True)
+        orig_name = (Path(file.filename).name)[:200] or "submission"
+        suffix = Path(orig_name).suffix[:16]
+        stored_name = uuid.uuid4().hex + suffix
+        path = SUBMISSION_DIR / stored_name
+        limit_mb = get_settings().max_upload_mb
+        try:
+            with open(path, "wb") as out:
+                while chunk := await file.read(1024 * 1024):
+                    size += len(chunk)
+                    if size > limit_mb * 1024 * 1024:
+                        raise HTTPException(413, f"File is larger than {limit_mb} MB.")
+                    out.write(chunk)
+            if size == 0:
+                raise HTTPException(422, "Uploaded file is empty.")
+        except HTTPException:
+            path.unlink(missing_ok=True)
+            raise
+        ctype = (file.content_type or "application/octet-stream")[:120]
+
+    stype = "activity" if (submission_type or "").strip().lower() == "activity" else "assignment"
+    alloc_id, alloc_name = _find_allocated_staff(db, student.college, subject, student.department, student.division)
+
+    row = StudentSubmission(
+        student_id=student.id,
+        student_name=student.name,
+        roll_number=student.roll_number,
+        college=student.college,
+        department=student.department,
+        year=(year or "FE").strip().upper()[:10] or "FE",
+        division=student.division,
+        submission_type=stype,
+        item_title=(item_title or f"{subject} {stype}").strip()[:200],
+        subject=(subject or "Subject 1").strip()[:100],
+        allocated_admin_id=alloc_id,
+        allocated_teacher_name=alloc_name,
+        link_url=link_clean,
+        original_name=orig_name,
+        stored_name=stored_name,
+        content_type=ctype,
+        size_bytes=size,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return _sub_out(row)
+
+
+# ================= ADMIN ENDPOINTS (Attendance Control, Staff Allocation, Submissions, Student Search) =================
+class AttendanceMarkIn(BaseModel):
+    student_id: int | None = None
+    roll_number: str = ""
+    student_name: str = ""
+    department: str = "COMP"
+    year: str = "FE"
+    division: str = "A"
+    subject: str = "Subject 1"
+    present_delta: int = 1
+    total_delta: int = 1
+
+
+@router.post("/admin/attendance")
+def admin_mark_attendance(b: AttendanceMarkIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    """Strictly Admin-side endpoint to increment/update a student's attendance."""
+    stu = None
+    if b.student_id:
+        stu = db.get(Student, b.student_id)
+    if not stu and b.roll_number:
+        stu = db.scalar(select(Student).where(
+            Student.college == admin.college,
+            Student.roll_number == b.roll_number.strip(),
+            Student.division == b.division.strip().upper(),
+        ))
+    if not stu or stu.college != admin.college:
+        raise HTTPException(404, "Registered student not found in your college for attendance update.")
+
+    row = db.scalar(select(StudentAttendance).where(
+        StudentAttendance.student_id == stu.id,
+        StudentAttendance.subject == b.subject.strip(),
+    ))
+    if not row:
+        row = StudentAttendance(
+            student_id=stu.id, college=admin.college, department=stu.department,
+            year=b.year.strip().upper()[:10] or "FE", division=stu.division,
+            roll_number=stu.roll_number, student_name=stu.name, subject=b.subject.strip()[:100],
+            present_count=0, total_count=0,
+        )
+        db.add(row)
+    row.present_count = max(0, row.present_count + b.present_delta)
+    row.total_count = max(row.present_count, row.total_count + max(b.present_delta, b.total_delta))
+    row.updated_at = _now()
+    db.commit()
+    return {"student_id": stu.id, "subject": row.subject, "present": row.present_count, "total": row.total_count}
+
+
+class StaffAllocIn(BaseModel):
+    staff_email: str
+    subject: str
+    department: str = "ALL"
+    year: str = "ALL"
+    division: str = "ALL"
+
+
+@router.get("/admin/staff")
+def list_staff_allocations(admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    admins = db.scalars(select(Admin).where(Admin.college == admin.college).order_by(Admin.name)).all()
+    allocs = db.scalars(select(StaffAllocation).where(StaffAllocation.college == admin.college).order_by(StaffAllocation.id.desc())).all()
+    return {
+        "current_admin": {"id": admin.id, "name": admin.name, "email": admin.email, "designation": admin.designation},
+        "staff_list": [{"id": a.id, "name": a.name, "email": a.email, "designation": a.designation, "departments": a.departments} for a in admins],
+        "allocations": [
+            {
+                "id": al.id, "admin_id": al.admin_id, "staff_name": al.staff_name, "staff_email": al.staff_email,
+                "department": al.department, "year": al.year, "division": al.division, "subject": al.subject,
+            }
+            for al in allocs
+        ],
+    }
+
+
+@router.post("/admin/staff", status_code=201)
+def allocate_staff(b: StaffAllocIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    target = db.scalar(select(Admin).where(Admin.college == admin.college, Admin.email == b.staff_email.strip().lower()))
+    if not target:
+        raise HTTPException(404, "No enrolled staff member found with that email in your college.")
+    al = StaffAllocation(
+        admin_id=target.id, college=admin.college, staff_name=target.name, staff_email=target.email,
+        department=(b.department or "ALL").strip().upper()[:20],
+        year=(b.year or "ALL").strip().upper()[:10],
+        division=(b.division or "ALL").strip().upper()[:10],
+        subject=(b.subject or "Subject 1").strip()[:100],
+    )
+    db.add(al)
+    db.commit()
+    db.refresh(al)
+
+    # Also route any existing matching unallocated submissions to this staff member
+    existing = db.scalars(select(StudentSubmission).where(
+        StudentSubmission.college == admin.college,
+        StudentSubmission.subject == al.subject,
+    )).all()
+    for s in existing:
+        if (al.division == "ALL" or al.division == s.division.upper()) and (al.department == "ALL" or _dept_code(al.department) == _dept_code(s.department)):
+            s.allocated_admin_id = target.id
+            s.allocated_teacher_name = target.name
+    db.commit()
+    return {"id": al.id, "staff_name": al.staff_name, "subject": al.subject, "department": al.department, "year": al.year, "division": al.division}
+
+
+@router.delete("/admin/staff/{alloc_id}")
+def delete_allocation(alloc_id: int, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    al = db.get(StaffAllocation, alloc_id)
+    if not al or al.college != admin.college:
+        raise HTTPException(404, "Allocation not found.")
+    db.delete(al)
+    db.commit()
+    return {"deleted": alloc_id}
+
+
+@router.get("/admin/submissions")
+def admin_submissions(scope: str = Query(default="mine"), admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    """Show submissions routed specifically to the logged-in teacher's allocated subjects (or all college submissions if requested)."""
+    rows = db.scalars(
+        select(StudentSubmission).where(StudentSubmission.college == admin.college).order_by(StudentSubmission.id.desc())
+    ).all()
+    if scope == "mine":
+        my_allocs = db.scalars(select(StaffAllocation).where(StaffAllocation.admin_id == admin.id)).all()
+        my_subs = {a.subject.strip().lower() for a in my_allocs}
+        filtered = [r for r in rows if r.allocated_admin_id == admin.id or (my_subs and r.subject.strip().lower() in my_subs)]
+        # If no staff allocations are configured yet at this college, still show rows where this admin is allocated or fallback info
+        return {"scope": "mine", "allocated_subjects": sorted(my_subs), "submissions": [_sub_out(r) for r in filtered]}
+    return {"scope": "all", "allocated_subjects": [], "submissions": [_sub_out(r) for r in rows]}
+
+
+@router.get("/admin/students")
+def admin_students_by_div(department: str = "", division: str = "", admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    """Real registered students in this college (filtered by dept/division if given) + attendance & submission counts."""
+    students = db.scalars(select(Student).where(Student.college == admin.college).order_by(Student.roll_number)).all()
+    d_target = _dept_code(department) if department else ""
+    dv_target = division.strip().upper()
+    out = []
+    for s in students:
+        if d_target and _dept_code(s.department) != d_target:
+            continue
+        if dv_target and s.division.upper() != dv_target:
+            continue
+        atts = db.scalars(select(StudentAttendance).where(StudentAttendance.student_id == s.id)).all()
+        tot_p = sum(a.present_count for a in atts)
+        tot_c = sum(a.total_count for a in atts)
+        sub_cnt = len(db.scalars(select(StudentSubmission).where(StudentSubmission.student_id == s.id)).all())
+        out.append({
+            "id": s.id, "roll_number": s.roll_number, "name": s.name, "department": s.department,
+            "division": s.division, "email": s.email,
+            "present": tot_p, "total": tot_c, "pct": round(tot_p * 100 / tot_c) if tot_c else 0,
+            "submissions_count": sub_cnt,
+        })
+    return out
+
+
+@router.get("/admin/student-lookup")
+def student_lookup(q: str = Query(default=""), admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    """Smart search: supports 'COMP', 'COMP Riya', 'COMP FE A Riya', 'COMP FE A 21', etc."""
+    raw = (q or "").strip()
+    tokens = [t for t in re.split(r"[\s,/|]+", raw) if t]
+    dept_f, year_f, div_f, name_or_roll = "", "", "", []
+    for tk in tokens:
+        up = tk.upper()
+        if not dept_f and up in DEPT_ALIASES:
+            dept_f = DEPT_ALIASES[up]
+        elif not year_f and up in YEAR_SET:
+            year_f = up
+        elif not div_f and up in DIV_SET and len(tokens) >= 2:
+            div_f = up
+        else:
+            name_or_roll.append(tk.lower())
+
+    students = db.scalars(select(Student).where(Student.college == admin.college).order_by(Student.department, Student.division, Student.roll_number)).all()
+    all_subs = db.scalars(select(StudentSubmission).where(StudentSubmission.college == admin.college).order_by(StudentSubmission.id.desc())).all()
+    all_atts = db.scalars(select(StudentAttendance).where(StudentAttendance.college == admin.college)).all()
+
+    results = []
+    for stu in students:
+        s_dept = _dept_code(stu.department)
+        s_div = stu.division.upper()
+        s_subs = [x for x in all_subs if x.student_id == stu.id]
+        s_atts = [x for x in all_atts if x.student_id == stu.id]
+        stu_years = {x.year.upper() for x in s_subs} | {x.year.upper() for x in s_atts}
+
+        if dept_f and s_dept != dept_f:
+            continue
+        if div_f and s_div != div_f:
+            continue
+        if year_f and stu_years and year_f not in stu_years:
+            continue
+        hay = f"{stu.name} {stu.roll_number} {stu.email} {stu.department} {stu.division}".lower()
+        if any(nr not in hay for nr in name_or_roll):
+            continue
+
+        tot_p = sum(a.present_count for a in s_atts)
+        tot_c = sum(a.total_count for a in s_atts)
+        results.append({
+            "student": {
+                "id": stu.id,
+                "name": stu.name,
+                "roll_number": stu.roll_number,
+                "college": stu.college,
+                "department": stu.department,
+                "division": stu.division,
+                "email": stu.email,
+                "years": sorted(stu_years) if stu_years else ["FE"],
+            },
+            "attendance_summary": {"present": tot_p, "total": tot_c, "pct": round(tot_p * 100 / tot_c) if tot_c else 0},
+            "attendance_by_subject": [{"subject": a.subject, "present": a.present_count, "total": a.total_count} for a in s_atts],
+            "submissions_count": len(s_subs),
+            "assignments_count": sum(1 for x in s_subs if x.submission_type == "assignment"),
+            "activities_count": sum(1 for x in s_subs if x.submission_type == "activity"),
+            "submissions": [_sub_out(x) for x in s_subs],
+        })
+
+    return {
+        "parsed": {"department": dept_f, "year": year_f, "division": div_f, "query": " ".join(name_or_roll)},
+        "count": len(results),
+        "students": results,
+    }
+
+
+@router.get("/submissions/{sub_id}/download")
+def download_submission(sub_id: int, token: str = Query(default=""), authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    _ensure()
+    role, user = _decode_user(authorization, token, db)
+    if not user:
+        raise HTTPException(401, "Please log in first.")
+    row = db.get(StudentSubmission, sub_id)
+    if not row or row.college != user.college or not row.stored_name:
+        raise HTTPException(404, "Submitted file not found.")
+    if role == "student" and row.student_id != user.id:
+        raise HTTPException(403, "You can only download your own submission.")
+    path = SUBMISSION_DIR / row.stored_name
+    if not path.is_file():
+        raise HTTPException(404, "File missing on server.")
+    return FileResponse(path, filename=row.original_name, media_type="application/octet-stream")

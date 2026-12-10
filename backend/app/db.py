@@ -164,6 +164,68 @@ class PublishedLecture(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
+class StaffAllocation(Base):
+    """Maps an enrolled Admin/Staff teacher to a specific Subject (and optional Dept/Year/Division)."""
+
+    __tablename__ = "staff_allocations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    college: Mapped[str] = mapped_column(String(150))
+    staff_name: Mapped[str] = mapped_column(String(100))
+    staff_email: Mapped[str] = mapped_column(String(255))
+    department: Mapped[str] = mapped_column(String(100), default="ALL")
+    year: Mapped[str] = mapped_column(String(10), default="ALL")
+    division: Mapped[str] = mapped_column(String(10), default="ALL")
+    subject: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class StudentAttendance(Base):
+    """Attendance counts managed strictly by Admins/Staff; read-only for Students."""
+
+    __tablename__ = "student_attendance"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("create_account_student.id"))
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(100))
+    year: Mapped[str] = mapped_column(String(10), default="FE")
+    division: Mapped[str] = mapped_column(String(10))
+    roll_number: Mapped[str] = mapped_column(String(20))
+    student_name: Mapped[str] = mapped_column(String(100))
+    subject: Mapped[str] = mapped_column(String(100))
+    present_count: Mapped[int] = mapped_column(Integer, default=0)
+    total_count: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class StudentSubmission(Base):
+    """Assignment & Activity submissions (file of any format and/or link) routed to allocated staff."""
+
+    __tablename__ = "student_submissions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("create_account_student.id"))
+    student_name: Mapped[str] = mapped_column(String(100))
+    roll_number: Mapped[str] = mapped_column(String(20))
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(100))
+    year: Mapped[str] = mapped_column(String(10), default="FE")
+    division: Mapped[str] = mapped_column(String(10))
+    submission_type: Mapped[str] = mapped_column(String(20), default="assignment")  # assignment | activity
+    item_title: Mapped[str] = mapped_column(String(200))
+    subject: Mapped[str] = mapped_column(String(100))
+    allocated_admin_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    allocated_teacher_name: Mapped[str] = mapped_column(String(100), default="")
+    link_url: Mapped[str] = mapped_column(String(500), default="")
+    original_name: Mapped[str] = mapped_column(String(255), default="")
+    stored_name: Mapped[str] = mapped_column(String(80), default="")
+    content_type: Mapped[str] = mapped_column(String(120), default="")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
 def get_db():
     db = SessionLocal()
     try:
