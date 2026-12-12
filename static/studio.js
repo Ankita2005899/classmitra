@@ -15,7 +15,7 @@ const LABELS = ["Background 1", "Background 2", "Title", "Text", "Accent", "Fram
 const ROLE = { title: 2, head: 4, body: 3, free: 3 };
 let scriptText = "";
 let pal = PALS[0][1].slice(), deck = [], selS = null, selE = null, uid = 0, nodes = {}, fileFor = null;
-let lectureTitle = "ClassMitra-Lecture", savedIds = { lectureId: null, pptxId: null, zipId: null };
+let lectureTitle = "ClassMitra-Lecture", savedIds = { lectureId: null, pptxId: null, zipId: null }, workStartTs = Date.now();
 
 const el = (t, c, x) => { const n = document.createElement(t); if (c) n.className = c; if (x != null) n.textContent = x; return n; };
 const allEls = () => deck.flatMap((s) => s.els);
@@ -320,6 +320,11 @@ $("go").addEventListener("click", async () => {
     if (sl.status === "fulfilled") {
       build(sl.value); draw(); $("slidesSec").hidden = false; $("teacherSec").hidden = false;
       window.Teacher.refresh(); fetchLesson().catch(() => {});                  // the lesson (what the teacher says + the questions) is prepared in the background
+      const spentSecs = Math.max(1, Math.round((Date.now() - workStartTs) / 1000));
+      workStartTs = Date.now();
+      if (window.LectureBridge && window.LectureBridge.trackWork) {
+        window.LectureBridge.trackWork("create_ppt", `Generated PPT slides & audio: ${lectureTitle}`, spentSecs);
+      }
     }
     if (sl.status === "rejected" && au.status === "rejected") throw sl.reason;
     const problems = [];

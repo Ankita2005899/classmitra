@@ -125,6 +125,30 @@
     return d;
   }
 
+  async function trackWork(activityType, activityDetail = "", durationSeconds = 0, overrides = {}) {
+    const t = token();
+    if (!t || !activityType) return null;
+    const ctx = getContext(overrides);
+    try {
+      const r = await fetch("/api/manage/admin/work-log", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` },
+        body: JSON.stringify({
+          activity_type: activityType,
+          activity_detail: String(activityDetail || "").slice(0, 400),
+          department: overrides.department || ctx.department || "ALL",
+          year: overrides.year || ctx.year || "ALL",
+          division: overrides.division || ctx.division || "ALL",
+          subject: overrides.subject || ctx.subject || "General",
+          duration_seconds: Math.max(0, Math.round(Number(durationSeconds) || 0)),
+        }),
+      });
+      return r.ok ? await r.json() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   window.LectureBridge = {
     initContextBar,
     getContext,
@@ -132,6 +156,7 @@
     safeSlug,
     uploadAsset,
     publishLecture,
+    trackWork,
     token,
   };
 

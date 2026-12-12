@@ -17,10 +17,15 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import (
-    Admin, Base, ClassAnnouncement, StaffAllocation, Student, StudentAttendance,
-    StudentSubmission, UserProfilePhoto, engine, get_db,
+    Admin, Base, ClassAnnouncement, StaffAllocation, StaffInstruction, Student,
+    StudentAttendance, StudentSubmission, UserProfilePhoto, engine, get_db,
 )
 from .lectures import _decode_user
+from .staff_tables import (
+    detect_video_info, log_class_instruction, log_staff_work,
+    log_student_interaction_to_staff_tables, provision_class_subject_table,
+    read_admin_tables_summary,
+)
 
 router = APIRouter(prefix="/api/manage", tags=["management"])
 SUBMISSION_DIR = Path(__file__).resolve().parents[1] / "uploads" / "submissions"
@@ -203,17 +208,52 @@ async def student_submit(
     stype = "activity" if (submission_type or "").strip().lower() == "activity" else "assignment"
     alloc_id, alloc_name = _find_allocated_staff(db, student.college, subject, student.department, student.division)
 
+    ext = Path(orig_name).suffix.lower() if orig_name else ""
+    fmt_parts = []
+    if link_clean:
+        fmt_parts.append("link")
+    if orig_name:
+        fmt_parts.append(ext or (ctype or "file"))
+    sub_format = " + ".join(fmt_parts) or "text"
+
+    # Look up matching staff instruction deadline (if issued for this item/subject)
+    yr_clean = (year or "FE").strip().upper()[:10] or "FE"
+    clean_title = (item_title or f"{subject} {stype}").strip()[:200]
+    clean_subj = (subject or "Subject 1").strip()[:100]
+    matched_inst = db.scalar(
+        select(StaffInstruction)
+        .where(
+            StaffInstruction.college == student.college,
+            StaffInstruction.subject == clean_subj,
+            StaffInstruction.title == clean_title,
+            StaffInstruction.due_at.is_not(None),
+        )
+        .order_by(StaffInstruction.id.desc())
+    )
+    if not matched_inst:
+        matched_inst = db.scalar(
+            select(StaffInstruction)
+            .where(
+                StaffInstruction.college == student.college,
+                StaffInstruction.subject == clean_subj,
+                StaffInstruction.record_type == stype,
+                StaffInstruction.due_at.is_not(None),
+            )
+            .order_by(StaffInstruction.id.desc())
+        )
+    due_dt = matched_inst.due_at if matched_inst else None
+
     row = StudentSubmission(
         student_id=student.id,
         student_name=student.name,
         roll_number=student.roll_number,
         college=student.college,
         department=student.department,
-        year=(year or "FE").strip().upper()[:10] or "FE",
+        year=yr_clean,
         division=student.division,
         submission_type=stype,
-        item_title=(item_title or f"{subject} {stype}").strip()[:200],
-        subject=(subject or "Subject 1").strip()[:100],
+        item_title=clean_title,
+        subject=clean_subj,
         allocated_admin_id=alloc_id,
         allocated_teacher_name=alloc_name,
         link_url=link_clean,
@@ -225,7 +265,37 @@ async def student_submit(
     db.add(row)
     db.commit()
     db.refresh(row)
-    return _sub_out(row)
+
+    is_video, video_det = detect_video_info(orig_name, ctype, link_clean)
+    is_late, late_data = log_student_interaction_to_staff_tables(
+        db=db,
+        admin_id=alloc_id,
+        college=student.college,
+        department=student.department,
+        year=yr_clean,
+        division=student.division,
+        subject=clean_subj,
+        record_type=stype,
+        instruction_title=clean_title,
+        student_id=student.id,
+        student_name=student.name,
+        roll_number=student.roll_number,
+        student_response=f"Submitted {stype} ({sub_format})",
+        submission_format=sub_format,
+        file_name=orig_name,
+        link_url=link_clean,
+        content_type=ctype,
+        due_at=due_dt,
+    )
+    out = _sub_out(row)
+    out.update({
+        "submission_format": sub_format,
+        "is_video_sent": is_video,
+        "video_details": video_det,
+        "is_late_submission": is_late,
+        "late_submission_student_data": late_data,
+    })
+    return out
 
 
 # ================= ADMIN ENDPOINTS (Attendance Control, Staff Allocation, Submissions, Student Search) =================
@@ -272,6 +342,11 @@ def admin_mark_attendance(b: AttendanceMarkIn, admin: Admin = Depends(_admin), d
     row.total_count = max(row.present_count, row.total_count + max(b.present_delta, b.total_delta))
     row.updated_at = _now()
     db.commit()
+    try:
+        log_staff_work(db, admin, "mark_attendance", f"{stu.name} (Roll {stu.roll_number}): {row.present_count}/{row.total_count}",
+                       department=stu.department, year=b.year, division=stu.division, subject=row.subject)
+    except Exception:
+        pass
     return {"student_id": stu.id, "subject": row.subject, "present": row.present_count, "total": row.total_count}
 
 
@@ -326,7 +401,13 @@ def allocate_staff(b: StaffAllocIn, admin: Admin = Depends(_admin), db: Session 
             s.allocated_admin_id = target.id
             s.allocated_teacher_name = target.name
     db.commit()
-    return {"id": al.id, "staff_name": al.staff_name, "subject": al.subject, "department": al.department, "year": al.year, "division": al.division}
+    cls_table = provision_class_subject_table(db, target, al.department, al.year, al.division, al.subject)
+    try:
+        log_staff_work(db, admin, "assign_staff", f"Assigned {target.name} to {al.subject} -> table {cls_table}",
+                       department=al.department, year=al.year, division=al.division, subject=al.subject)
+    except Exception:
+        pass
+    return {"id": al.id, "staff_name": al.staff_name, "subject": al.subject, "department": al.department, "year": al.year, "division": al.division, "table_name": cls_table}
 
 
 @router.delete("/admin/staff/{alloc_id}")
@@ -645,6 +726,15 @@ def post_announcement(b: AnnouncementIn, admin: Admin = Depends(_admin), db: Ses
     db.add(row)
     db.commit()
     db.refresh(row)
+    try:
+        parts = sc_txt.split("-")
+        dep_p = parts[0] if parts and parts[0] else "ALL"
+        yr_p = parts[1] if len(parts) > 1 else "ALL"
+        dv_p = parts[2] if len(parts) > 2 else "ALL"
+        log_class_instruction(db, admin, "announcement", f"[{cat_txt}] {title_txt}", body_txt, department=dep_p, year=yr_p, division=dv_p, subject="General")
+        log_staff_work(db, admin, "post_announcement", f"[{cat_txt}] {title_txt}", department=dep_p, year=yr_p, division=dv_p)
+    except Exception:
+        pass
     return _ann_out(row)
 
 
@@ -656,3 +746,166 @@ def delete_announcement(ann_id: int, admin: Admin = Depends(_admin), db: Session
     db.delete(row)
     db.commit()
     return {"deleted": ann_id}
+
+
+# ================= DYNAMIC ADMIN CLASS TABLES, DEADLINES & DAILY STAFF WORK LOGS =================
+class InstructionIn(BaseModel):
+    record_type: str = "assignment"  # activity | assignment | message
+    department: str = "COMP"
+    year: str = "FE"
+    division: str = "A"
+    subject: str = "Subject 1"
+    title: str
+    detail: str = ""
+    due_at: str = ""
+    duration_seconds: int = 0
+
+
+def _parse_due(raw: str) -> datetime | None:
+    s = (raw or "").strip()
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise HTTPException(422, "Invalid due_at format. Use ISO format e.g. 2026-12-12T18:00:00")
+
+
+@router.post("/admin/instructions", status_code=201)
+def create_staff_instruction(b: InstructionIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    title_t = (b.title or "").strip()[:220]
+    if not title_t:
+        raise HTTPException(422, "Title is required.")
+    rtype = (b.record_type or "assignment").strip().lower()
+    if rtype not in ("activity", "assignment", "message"):
+        rtype = "assignment"
+    due_dt = _parse_due(b.due_at)
+    from .staff_tables import _ist_parts
+    _, d_s, t_s, day_s = _ist_parts()
+
+    inst = StaffInstruction(
+        admin_id=admin.id,
+        staff_name=admin.name,
+        college=admin.college,
+        department=(b.department or "ALL").strip().upper()[:60],
+        year=(b.year or "FE").strip().upper()[:20],
+        division=(b.division or "A").strip().upper()[:20],
+        subject=(b.subject or "Subject 1").strip()[:100],
+        record_type=rtype,
+        title=title_t,
+        detail=(b.detail or "").strip()[:2000],
+        due_at=due_dt,
+        instruction_date=d_s,
+        instruction_time=t_s,
+        instruction_day=day_s,
+    )
+    db.add(inst)
+    db.commit()
+    db.refresh(inst)
+
+    log_class_instruction(
+        db, admin, rtype, title_t, inst.detail,
+        department=inst.department, year=inst.year, division=inst.division,
+        subject=inst.subject, due_at=due_dt,
+    )
+    log_staff_work(
+        db, admin, f"create_{rtype}", f"{title_t} ({inst.subject} · {inst.department}/{inst.year}/{inst.division})",
+        department=inst.department, year=inst.year, division=inst.division,
+        subject=inst.subject, duration_seconds=b.duration_seconds,
+    )
+    return {
+        "id": inst.id,
+        "record_type": inst.record_type,
+        "title": inst.title,
+        "subject": inst.subject,
+        "department": inst.department,
+        "year": inst.year,
+        "division": inst.division,
+        "due_at": inst.due_at.isoformat() if inst.due_at else "",
+        "instruction_date": inst.instruction_date,
+        "instruction_time": inst.instruction_time,
+        "instruction_day": inst.instruction_day,
+    }
+
+
+@router.get("/admin/instructions")
+def list_staff_instructions(admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    rows = db.scalars(
+        select(StaffInstruction).where(StaffInstruction.college == admin.college).order_by(StaffInstruction.id.desc()).limit(50)
+    ).all()
+    return [
+        {
+            "id": r.id, "staff_name": r.staff_name, "record_type": r.record_type,
+            "department": r.department, "year": r.year, "division": r.division,
+            "subject": r.subject, "title": r.title, "detail": r.detail,
+            "due_at": r.due_at.isoformat() if r.due_at else "",
+            "instruction_date": r.instruction_date, "instruction_time": r.instruction_time, "instruction_day": r.instruction_day,
+        }
+        for r in rows
+    ]
+
+
+class StudentFeedbackIn(BaseModel):
+    subject: str = "Subject 1"
+    message: str
+    year: str = "FE"
+
+
+@router.post("/student/feedback", status_code=201)
+def student_feedback(b: StudentFeedbackIn, student: Student = Depends(_student), db: Session = Depends(get_db)):
+    msg = (b.message or "").strip()[:500]
+    if not msg:
+        raise HTTPException(422, "Feedback message cannot be empty.")
+    alloc_id, alloc_name = _find_allocated_staff(db, student.college, b.subject, student.department, student.division)
+    log_student_interaction_to_staff_tables(
+        db=db,
+        admin_id=alloc_id,
+        college=student.college,
+        department=student.department,
+        year=(b.year or "FE").strip().upper()[:10] or "FE",
+        division=student.division,
+        subject=(b.subject or "Subject 1").strip()[:100],
+        record_type="student_response",
+        instruction_title="Live Lecture Feedback",
+        student_id=student.id,
+        student_name=student.name,
+        roll_number=student.roll_number,
+        student_response=msg,
+        submission_format="message",
+    )
+    return {"saved": True, "allocated_teacher_name": alloc_name, "message": msg}
+
+
+class WorkLogIn(BaseModel):
+    activity_type: str
+    activity_detail: str = ""
+    department: str = "ALL"
+    year: str = "ALL"
+    division: str = "ALL"
+    subject: str = "General"
+    duration_seconds: int = 0
+
+
+@router.post("/admin/work-log", status_code=201)
+def record_admin_work_log(b: WorkLogIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    act = (b.activity_type or "").strip()[:60]
+    if not act:
+        raise HTTPException(422, "activity_type is required.")
+    log_staff_work(
+        db=db,
+        admin=admin,
+        activity_type=act,
+        activity_detail=b.activity_detail,
+        department=b.department,
+        year=b.year,
+        division=b.division,
+        subject=b.subject,
+        duration_seconds=b.duration_seconds,
+    )
+    return {"logged": True, "activity_type": act, "duration_seconds": max(0, int(b.duration_seconds or 0))}
+
+
+@router.get("/admin/my-tables")
+def admin_my_dynamic_tables(admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    return read_admin_tables_summary(db, admin)

@@ -196,6 +196,12 @@ async def upload_asset(
                 row.is_published = True
             db.commit()
 
+    try:
+        from .staff_tables import log_staff_work
+        log_staff_work(db, admin, f"upload_{row.asset_kind}", f"{row.title} ({row.original_name})",
+                       department=row.department, year=row.year, division=row.division, subject=row.subject)
+    except Exception:
+        pass
     return _asset_out(row, admin.name)
 
 
@@ -256,6 +262,12 @@ def publish_lecture(b: PublishLectureIn, admin: Admin = Depends(current_admin), 
     lec.published_at = _now() if b.publish else lec.published_at
     db.commit()
     db.refresh(lec)
+    try:
+        from .staff_tables import log_staff_work
+        log_staff_work(db, admin, f"publish_{lec.source_kind}", lec.title,
+                       department=lec.department, year=lec.year, division=lec.division, subject=lec.subject)
+    except Exception:
+        pass
 
     linked_ids = {x for x in [lec.pptx_asset_id, lec.video_asset_id, lec.zip_asset_id, *b.asset_ids] if x}
     if linked_ids:

@@ -375,4 +375,107 @@ def test_profile_photos_trail_and_scoped_announcements():
     assert 'id="adminNavTrail"' in adm_html and 'id="admProfileCard"' in adm_html and "prof-name-top" in adm_html
 
 
+def test_dynamic_admin_tables_late_video_and_daily_work():
+    from sqlalchemy import inspect as sa_inspect
+    from app.db import engine
+
+    tok_adm, _ = _signup_admin("Prof. Sneha Patil", "sneha.tbl@demo.edu", "EMP888", "COMP")
+    tok_stu, _ = _signup_student("Karan More", "karan.tbl@demo.edu", "45", "COMP", "A")
+
+    # 1. Admin signup auto-created both physical SQL tables (class records + daily work)
+    tbls_resp = client.get("/api/manage/admin/my-tables", headers={"Authorization": f"Bearer {tok_adm}"})
+    assert tbls_resp.status_code == 200
+    created_names = [t["table_name"] for t in tbls_resp.json()["tables"]]
+    assert any(n.startswith("staff_records_") for n in created_names)
+    assert any(n.startswith("staff_daily_work_") for n in created_names)
+    physical_tables = set(sa_inspect(engine).get_table_names())
+    for n in created_names:
+        assert n in physical_tables
+
+    # 2. Allocating class & subject provisions a dedicated class-subject SQL table
+    r_al = client.post(
+        "/api/manage/admin/staff",
+        headers={"Authorization": f"Bearer {tok_adm}"},
+        json={"staff_email": "sneha.tbl@demo.edu", "subject": "Subject 3", "department": "COMP", "year": "FE", "division": "A"},
+    )
+    assert r_al.status_code == 201
+    cls_tbl = r_al.json()["table_name"]
+    assert cls_tbl in set(sa_inspect(engine).get_table_names())
+
+    # 3. Admin issues an assignment with a past deadline + logs PPT creation time spent
+    r_inst = client.post(
+        "/api/manage/admin/instructions",
+        headers={"Authorization": f"Bearer {tok_adm}"},
+        json={
+            "record_type": "assignment",
+            "department": "COMP",
+            "year": "FE",
+            "division": "A",
+            "subject": "Subject 3",
+            "title": "Build Video Presentation",
+            "detail": "Submit a short video explanation in MP4 or link.",
+            "due_at": "2020-01-01T10:00:00Z",
+            "duration_seconds": 60,
+        },
+    )
+    assert r_inst.status_code == 201
+
+    r_wk = client.post(
+        "/api/manage/admin/work-log",
+        headers={"Authorization": f"Bearer {tok_adm}"},
+        json={
+            "activity_type": "create_ppt",
+            "activity_detail": "Created Binary Trees PPT Deck",
+            "department": "COMP",
+            "year": "FE",
+            "division": "A",
+            "subject": "Subject 3",
+            "duration_seconds": 145,
+        },
+    )
+    assert r_wk.status_code == 201
+
+    # 4. Student submits a video (.mp4) AFTER the past due_at deadline + sends lecture feedback
+    r_sub = client.post(
+        "/api/manage/student/submit",
+        headers={"Authorization": f"Bearer {tok_stu}"},
+        data={
+            "submission_type": "assignment",
+            "subject": "Subject 3",
+            "item_title": "Build Video Presentation",
+            "link_url": "",
+            "year": "FE",
+        },
+        files={"file": ("answer_clip.mp4", io.BytesIO(b"\x00\x00\x00\x18ftypmp42"), "video/mp4")},
+    )
+    assert r_sub.status_code == 201, r_sub.text
+    sub_d = r_sub.json()
+    assert sub_d["is_video_sent"] is True
+    assert "answer_clip.mp4" in sub_d["video_details"]
+    assert sub_d["is_late_submission"] is True
+    assert "Karan More" in sub_d["late_submission_student_data"]
+
+    r_fb = client.post(
+        "/api/manage/student/feedback",
+        headers={"Authorization": f"Bearer {tok_stu}"},
+        json={"subject": "Subject 3", "message": "Please explain AVL rotation once more", "year": "FE"},
+    )
+    assert r_fb.status_code == 201
+
+    # 5. Verify both class records & daily work logs inside Admin's auto-created tables
+    summary = client.get("/api/manage/admin/my-tables", headers={"Authorization": f"Bearer {tok_adm}"}).json()
+    daily_work = summary["daily_work"]
+    assert any(w["activity_type"] == "account_created" for w in daily_work)
+    ppt_row = next(w for w in daily_work if w["activity_type"] == "create_ppt")
+    assert ppt_row["duration_display"] == "2m 25s"
+    assert ppt_row["work_date"] and ppt_row["work_time"] and ppt_row["work_day"]
+
+    recs = summary["class_records"]
+    assert any(r["record_type"] == "student_response" and "AVL rotation" in r["student_response"] for r in recs)
+    late_row = next(r for r in recs if r["is_late_submission"] and r["student_name"] == "Karan More")
+    assert late_row["is_video_sent"] is True
+    assert "LATE_SUBMISSION" in late_row["late_submission_student_data"]
+
+
+
 

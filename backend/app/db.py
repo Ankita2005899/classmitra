@@ -256,6 +256,46 @@ class ClassAnnouncement(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
+class StaffDynamicTable(Base):
+    """Registry of SQL tables automatically provisioned for each Admin / assigned class & subject."""
+
+    __tablename__ = "staff_dynamic_tables"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    staff_name: Mapped[str] = mapped_column(String(100))
+    table_name: Mapped[str] = mapped_column(String(80), unique=True)
+    table_kind: Mapped[str] = mapped_column(String(30))  # class_records | daily_work
+    department: Mapped[str] = mapped_column(String(60), default="ALL")
+    year: Mapped[str] = mapped_column(String(20), default="ALL")
+    division: Mapped[str] = mapped_column(String(20), default="ALL")
+    subject: Mapped[str] = mapped_column(String(100), default="General")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class StaffInstruction(Base):
+    """Activities, assignments, or messages issued by Staff with optional due date/time for late tracking."""
+
+    __tablename__ = "staff_instructions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    staff_name: Mapped[str] = mapped_column(String(100))
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(60), default="ALL")
+    year: Mapped[str] = mapped_column(String(20), default="FE")
+    division: Mapped[str] = mapped_column(String(20), default="A")
+    subject: Mapped[str] = mapped_column(String(100))
+    record_type: Mapped[str] = mapped_column(String(30), default="assignment")  # activity | assignment | message
+    title: Mapped[str] = mapped_column(String(220))
+    detail: Mapped[str] = mapped_column(Text, default="")
+    due_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    instruction_date: Mapped[str] = mapped_column(String(15), default="")
+    instruction_time: Mapped[str] = mapped_column(String(15), default="")
+    instruction_day: Mapped[str] = mapped_column(String(20), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
 def get_db():
     db = SessionLocal()
     try:

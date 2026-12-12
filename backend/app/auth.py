@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import Admin, AdminLogin, Student, StudentLogin, get_db
+from .staff_tables import log_staff_work, provision_admin_default_tables
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -114,6 +115,11 @@ def _record_login(db: Session, role: str, user, typed: str) -> None:
         db.add(model(**{id_field: user.id}, name=user.name, email=user.email,
                      identifier=typed, login_count=1, first_login_at=now, last_login_at=now))
     db.commit()
+    if role == "admin":
+        try:
+            log_staff_work(db, user, "login", f"Logged in via {typed}", department=user.departments)
+        except Exception:
+            pass
 
 
 @router.post("/signup/student", status_code=201)
@@ -140,6 +146,16 @@ def signup_admin(b: AdminSignup, db: Session = Depends(get_db)):
     a = Admin(**b.model_dump(exclude={"password"}), password_hash=hash_password(b.password))
     db.add(a)
     db.commit()
+    db.refresh(a)
+    try:
+        provision_admin_default_tables(db, a)
+        log_staff_work(
+            db, a, "account_created",
+            f"Admin account created ({a.designation} · {a.departments})",
+            department=a.departments,
+        )
+    except Exception:
+        pass
     return _reply("admin", a)
 
 

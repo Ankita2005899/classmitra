@@ -460,6 +460,10 @@ function applyFormattedResult(d) {
     statusEl.textContent = "Listening… filtered non-topic speech (no clutter shown)";
     return false;
   }
+  if (window.LectureBridge && window.LectureBridge.trackWork) {
+    const subj = $("subjectSelect") ? $("subjectSelect").value : "General";
+    window.LectureBridge.trackWork("smartboard_teach", `${d.title || d.talking_about || "SmartBoard Note"}`, 15, { subject: subj });
+  }
   if (d.talking_about) {
     pages[curIdx].talkingAbout = d.talking_about;
     $("tvTopicName").textContent = d.talking_about;

@@ -87,6 +87,12 @@ async def upload(
                      size_bytes=size)
     db.add(row)
     db.commit()
+    try:
+        from .staff_tables import log_staff_work
+        log_staff_work(db, admin, "upload_lesson_file", f"Uploaded {original} ({size} bytes)",
+                       department=department.upper(), year=year.upper(), division=division.upper())
+    except Exception:
+        pass
     return _out(row)
 
 
@@ -264,6 +270,12 @@ def explain(file_id: int, admin: Admin = Depends(current_admin), db: Session = D
     row.explanation = json.dumps(lesson)
     row.status = "explained"
     db.commit()
+    try:
+        from .staff_tables import log_staff_work
+        log_staff_work(db, admin, "explain_lesson_file", f"Explained {row.original_name}",
+                       department=row.department, year=row.year, division=row.division)
+    except Exception:
+        pass
     return lesson
 
 
@@ -308,6 +320,12 @@ def make_video(file_id: int, force: bool = False, admin: Admin = Depends(current
     failed.unlink(missing_ok=True)
     working.write_text("1")
     threading.Thread(target=_build_video, args=(json.loads(row.explanation), mp4, working, failed), daemon=True).start()
+    try:
+        from .staff_tables import log_staff_work
+        log_staff_work(db, admin, "make_lesson_video", f"Started MP4 video for {row.original_name}",
+                       department=row.department, year=row.year, division=row.division)
+    except Exception:
+        pass
     return {"status": "working"}
 
 
