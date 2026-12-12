@@ -31,13 +31,15 @@ main{max-width:1240px;margin:0 auto;padding:24px}
 .subform{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.subform input[type=file]{max-width:210px;font-size:.82rem}
 .trail-bar{max-width:1240px;margin:14px auto 0;padding:0 24px}.trail-inner{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:9px 14px;font-size:.9rem}
 .trail-step{border:0;background:var(--paper);color:var(--board);font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:.85rem}.trail-step:hover{background:#e4efed}.trail-step.cur{background:var(--board);color:#fff;cursor:default}.trail-sep{color:var(--muted);font-weight:700}
-.prof-wrap{max-width:1240px;margin:14px auto 0;padding:0 24px}.prof-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px 22px;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
-.prof-left{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:150px}.prof-name-top{margin:0 0 8px;font:800 1.2rem "Bricolage Grotesque",sans-serif;color:var(--board)}
-.prof-img-box{width:112px;height:112px;border-radius:18px;border:3px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;margin-bottom:8px;box-shadow:0 8px 20px rgba(20,33,43,.1)}
+.prof-wrap{width:100%}.dash-shell{max-width:1360px;margin:0 auto;padding:16px 24px 28px;display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}.dash-shell main{max-width:none;margin:0;padding:0}
+.prof-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px}
+.prof-left{display:flex;flex-direction:column;align-items:center;text-align:center;padding-bottom:12px;border-bottom:1px solid var(--line)}.prof-name-top{margin:0 0 8px;font:800 1.2rem "Bricolage Grotesque",sans-serif;color:var(--board)}
+.prof-img-box{width:118px;height:118px;border-radius:18px;border:3px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;margin-bottom:8px;box-shadow:0 8px 20px rgba(20,33,43,.1)}
 .prof-img-box img{width:100%;height:100%;object-fit:cover}.prof-init{font:800 2.2rem "Bricolage Grotesque",sans-serif;color:var(--board)}
 .prof-up{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:.78rem;font-weight:700;cursor:pointer}.prof-up input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.prof-info{flex:1;min-width:240px}.prof-role{display:inline-block;background:var(--mark);color:var(--mark-ink,#2a1d00);font-size:.76rem;font-weight:800;padding:2px 10px;border-radius:99px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.03em}
-.prof-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;margin-top:8px}.prof-kv{background:var(--paper);border-radius:9px;padding:7px 11px;font-size:.86rem}.prof-kv small{display:block;color:var(--muted);font-size:.74rem}.prof-kv b{color:var(--ink)}
+.prof-info{width:100%}.prof-role{display:inline-block;background:var(--mark);color:var(--mark-ink,#2a1d00);font-size:.76rem;font-weight:800;padding:2px 10px;border-radius:99px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.03em}
+.prof-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}.prof-kv{background:var(--paper);border-radius:9px;padding:7px 11px;font-size:.84rem}.prof-kv small{display:block;color:var(--muted);font-size:.73rem}.prof-kv b{color:var(--ink);word-break:break-word}
+@media(max-width:960px){.dash-shell{grid-template-columns:1fr}.prof-card{position:static}.prof-grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
 .att{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
 .ring{position:relative;width:110px;height:110px}.ring svg{transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:10}.ring .bg{stroke:#e3e9e6}.ring .fg{stroke:var(--ok);stroke-linecap:round;stroke-dasharray:264;transition:stroke-dashoffset 1s}
@@ -94,9 +96,12 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 <span class="hi" id="hi">Student Dashboard</span><a class="out" href="login.html">Log out</a>
 </header>
 <div class="trail-bar"><div class="trail-inner" id="navTrail" aria-label="Activity trail"></div></div>
-<section class="prof-wrap" aria-label="Student Profile"><div class="prof-card" id="stuProfileCard">Loading your personal profile…</div></section>
+<div class="dash-shell">
+<aside class="prof-wrap" aria-label="Student Profile"><div class="prof-card" id="stuProfileCard">Loading your personal profile…</div></aside>
 <main id="app"></main>
-<div class="tv" id="svv" hidden><div class="tbox" role="dialog" aria-modal="true" aria-label="Lecture Video Player"><button class="x" id="svclose" aria-label="Close">&times;</button><h3 id="svtitle" style="margin:0 0 10px">Lecture Video</h3><video id="svid" controls style="width:100%;border-radius:12px;background:#000"></video></div></div>
+</div>
+<div class="tv" id="svv" hidden><div class="tbox" role="dialog" aria-modal="true" aria-label="Lecture Video Player"><button class="x" id="svclose" aria-label="Close">&times;</button><h3 id="svtitle" style="margin:0 0 10px">Lecture Video</h3><video id="svid" controls style="width:100%;border-radius:12px;background:#000"></video><div id="svQuizBox" style="margin-top:14px;padding:14px;border-radius:12px;background:var(--paper);border:1.5px solid var(--line)"></div></div></div>
+<div class="tv" id="stuEditModal" hidden><div class="tbox" style="max-width:520px" role="dialog" aria-modal="true" aria-label="Edit Student Profile"><button class="x" id="closeStuEdit" aria-label="Close">&times;</button><h2 style="margin-bottom:4px">Edit Student Profile</h2><p class="sub">Update your personal details displayed in your left profile sidebar.</p><div style="display:grid;gap:9px"><input id="spName" type="text" placeholder="Full Name"><input id="spPhone" type="text" placeholder="Phone / WhatsApp"><input id="spCity" type="text" placeholder="City"><input id="spQual" type="text" placeholder="Current Year (e.g. Second Year SE)"><input id="spSpec" type="text" placeholder="Interests / Skills"><input id="spPort" type="text" placeholder="Portfolio / LinkedIn link"><input id="spBio" type="text" placeholder="Short bio"><button type="button" class="btn" id="saveStuEditBtn">Save Profile</button></div></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 const $=s=>document.querySelector(s);
@@ -141,7 +146,13 @@ function renderStuProfile(){
       <div class="prof-kv"><small>Division</small><b>${esc(p.division||'—')}</b></div>
       <div class="prof-kv"><small>College</small><b>${esc(p.college||'—')}</b></div>
       <div class="prof-kv"><small>Email</small><b>${esc(p.email||'—')}</b></div>
+      ${p.phone?`<div class="prof-kv"><small>Phone</small><b>${esc(p.phone)}</b></div>`:''}
+      ${p.city?`<div class="prof-kv"><small>City</small><b>${esc(p.city)}</b></div>`:''}
+      ${p.qualification?`<div class="prof-kv"><small>Year</small><b>${esc(p.qualification)}</b></div>`:''}
+      ${p.specialization?`<div class="prof-kv"><small>Skills / Interests</small><b>${esc(p.specialization)}</b></div>`:''}
+      ${p.bio?`<div class="prof-kv"><small>About</small><b>${esc(p.bio)}</b></div>`:''}
     </div>
+    <button type="button" class="btn ghost sm" id="openStuEdit" style="width:100%;margin-top:10px">✏️ Edit Profile Details</button>
   </div>`;
   setTrail(clickTrail);
 }
@@ -191,6 +202,26 @@ async function fetchStudentLectures(){try{const r=await fetch(API+'/api/lectures
 try{const u=JSON.parse(localStorage.getItem('cm_user')||'null');if(u&&u.name){stuProfile={name:u.name};renderStuProfile()}}catch(e){}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 const pct=()=>{const p=att.reduce((a,x)=>a+x.p,0),t=att.reduce((a,x)=>a+x.t,0);return t?Math.round(p*100/t):0};
+async function fetchStuTablesAndSlots(){
+  try{
+    const [tr,sr]=await Promise.all([
+      fetch(API+'/api/manage/student/my-tables',{headers:AH()}),
+      fetch(API+'/api/manage/student/timetable-slots?year='+encodeURIComponent(stuYear),{headers:AH()}),
+    ]);
+    const tb=$('#stuTablesBody');
+    if(tb&&tr.ok){
+      const td=await tr.json(),st=td.stats||{};
+      const yr=(td.year_submissions||[]).slice(0,6).map(x=>`<div class="item"><div><b>${esc(x.item_title)}</b><span class="lec-pill">${x.is_late_submission?'Late':'On Time'}</span>${x.is_video_sent?'<span class="lec-pill">🎥 Video</span>':''}<small>${esc(x.subject)} · ${esc(x.academic_year)} · ${esc(x.submitted_date)} ${esc(x.submitted_time)} (${esc(x.submitted_day)}) · ${esc(x.submission_format)}</small></div></div>`).join('')||'<p class="sub">No submissions in your yearly table yet.</p>';
+      const vp=(td.video_performance||[]).slice(0,6).map(v=>`<div class="item"><div><b>${esc(v.lecture_title)} (Q${v.question_index})</b><span class="lec-pill">${v.is_correct?'Correct ✓':'Reviewed'}</span><small>${esc(v.subject)} · Watch: ${esc(v.watch_display)} · Answer: ${esc(v.selected_option)} · ${esc(v.watched_date)} ${esc(v.watched_time)}</small></div></div>`).join('')||'<p class="sub">Watch a video &amp; answer its check question to record performance.</p>';
+      tb.innerHTML=`<div class="stu-meta"><span class="stu-chip">Submissions: ${st.total_submissions||0}</span><span class="stu-chip">Video Questions: ${st.questions_answered||0}</span><span class="stu-chip">Accuracy: ${st.accuracy_pct||0}%</span></div><small style="color:var(--muted)">MySQL Tables: ${(td.tables||[]).map(t=>`<code>${esc(t.table_name)}</code>`).join(' · ')}</small><h3 style="margin:10px 0 4px;font-size:.94rem">Year Submissions Table</h3>${yr}<h3 style="margin:12px 0 4px;font-size:.94rem">Video &amp; Quiz Performance Table</h3>${vp}`;
+    }
+    const hb=$('#stuHodSlots');
+    if(hb&&sr.ok){
+      const sl=await sr.json();
+      hb.innerHTML=sl.length?sl.map(s=>`<div class="item"><div><b>${esc(s.subject)}</b><span class="lec-pill">${esc(s.status)}</span><small>${esc(s.day_of_week)} · ${esc(s.time_slot)} · Teacher: <b>${esc(s.staff_name)}</b></small></div></div>`).join(''):'<p class="sub">No HOD slots allotted for your division yet.</p>';
+    }
+  }catch(e){}
+}
 function dash(){
 setTrail([]);
 $('#app').innerHTML=`<div class="layout">
@@ -211,9 +242,10 @@ $('#app').innerHTML=`<div class="layout">
 <div class="chips"><span>Published Lectures</span><span>Lecture Videos</span><span>Lecture PPTs</span><span>Assignments &amp; Activities</span></div>
 <button class="btn" id="open">Open Lecture Hub</button></section>
 <section class="card"><h2>Latest Published Lectures</h2><p class="sub">Published directly by your teacher from Lecture Studio &amp; Smart TV Board.</p><div id="stuDashLecs">Loading published lectures…</div></section>
-<section class="card"><div class="row"><div><h2>Timetable</h2><p class="sub" style="margin:0">Uploaded by your admin. You can only view it.</p></div><select id="ttsel" aria-label="Division"></select></div><div id="tt"></div></section>
+<section class="card"><h2>My Yearly Submissions &amp; Video Performance</h2><p class="sub">Live records from your 2 personal student database tables.</p><div id="stuTablesBody">Loading your tables…</div></section>
+<section class="card"><h2>Class Timetable Slots (HOD Allotment)</h2><p class="sub">Subject &amp; teacher assigned per period by your Head of Department.</p><div id="stuHodSlots">Loading schedule…</div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><div class="row"><div><h3>Uploaded Timetable</h3></div><select id="ttsel" aria-label="Division"></select></div><div id="tt"></div></section>
 </div></div>`;
-drawAtt();renderStuNews();$('#open').onclick=()=>{setTrail([{label:'Lectures & Study Hub',act:'hub'},{label:sub,act:'hub'},{label:PUR.find(p=>p.id===pur).n}]);hub()};timetable();fetchStudentLectures();fetchStudentOverview();fetchProfileAndNews();
+drawAtt();renderStuNews();$('#open').onclick=()=>{setTrail([{label:'Lectures & Study Hub',act:'hub'},{label:sub,act:'hub'},{label:PUR.find(p=>p.id===pur).n}]);hub()};timetable();fetchStudentLectures();fetchStudentOverview();fetchProfileAndNews();fetchStuTablesAndSlots();
 }
 function drawAtt(){
 const mBox=$('#stuMeta');
@@ -281,11 +313,31 @@ async function submitWork(btn){
     hub();
   }catch(e){toast('Cannot reach the server.');btn.disabled=false;btn.textContent='Submit'}
 }
+let activeVidMeta={assetId:null,lectureId:null,title:'Lecture Video',subject:'General',startTs:Date.now()};
+function openVideoPlayer(assetId,ttl){
+  const lec=(stuData.lectures||[]).find(x=>x.video&&x.video.id===+assetId)||{};
+  activeVidMeta={assetId:+assetId,lectureId:lec.id||null,title:ttl||'Lecture Video',subject:lec.subject||sub||'General',startTs:Date.now()};
+  const v=$('#svid');$('#svtitle').textContent=activeVidMeta.title;
+  setTrail([{label:'Watching Video'},{label:activeVidMeta.title}]);
+  v.src=API+'/api/lectures/assets/'+assetId+'/stream?token='+tok();
+  const qbox=$('#svQuizBox');
+  if(qbox){
+    const qText=`Quick Video Check: Which topic was explained in "${activeVidMeta.title}"?`;
+    const opts=[activeVidMeta.title, activeVidMeta.subject+' Core Concept', 'Both A & B — Concept & Examples', 'Unrelated Topic'];
+    const cor='Both A & B — Concept & Examples';
+    qbox.innerHTML=`<b>📝 Video Understanding Question</b><p class="sub" style="margin:4px 0 8px">${esc(qText)}</p><div style="display:grid;gap:6px">${opts.map(o=>`<button type="button" class="btn ghost sm" style="text-align:left" data-vq="${esc(o)}" data-vqtxt="${esc(qText)}" data-vqcor="${esc(cor)}">${esc(o)}</button>`).join('')}</div><div id="svQuizMsg" class="sub" style="margin:8px 0 0"></div>`;
+  }
+  $('#svv').hidden=false;v.play().catch(()=>{});
+}
 document.addEventListener('change',e=>{if(e.target&&e.target.id==='stuPhotoInput'){uploadStuPhoto(e.target.files[0]);e.target.value=''}});
 document.addEventListener('click',e=>{
 const tr=e.target.closest('[data-trail]');if(tr){if(tr.dataset.trail==='dash')dash();else if(tr.dataset.trail==='hub')hub();return}
 const nw=e.target.closest('summary');if(nw){const dt=nw.closest('details');if(dt&&dt.dataset.news)setTrail([{label:'Announcements & News'},{label:dt.dataset.news}]);}
-const pv=e.target.closest('[data-spv]');if(pv){const v=$('#svid');const ttl=pv.dataset.tlt||'Lecture Video';$('#svtitle').textContent=ttl;setTrail([{label:'Watching Video'},{label:ttl}]);v.src=API+'/api/lectures/assets/'+pv.dataset.spv+'/stream?token='+tok();$('#svv').hidden=false;v.play().catch(()=>{});return}
+if(e.target.id==='openStuEdit'){const p=stuProfile||{};$('#spName').value=p.name||'';$('#spPhone').value=p.phone||'';$('#spCity').value=p.city||'';$('#spQual').value=p.qualification||'';$('#spSpec').value=p.specialization||'';$('#spPort').value=p.portfolio_url||'';$('#spBio').value=p.bio||'';$('#stuEditModal').hidden=false;return}
+if(e.target.id==='closeStuEdit'){$('#stuEditModal').hidden=true;return}
+if(e.target.id==='saveStuEditBtn'){fetch(API+'/api/manage/profile',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({full_name:$('#spName').value,phone:$('#spPhone').value,city:$('#spCity').value,qualification:$('#spQual').value,specialization:$('#spSpec').value,portfolio_url:$('#spPort').value,bio:$('#spBio').value})}).then(r=>r.json()).then(d=>{stuProfile=d;$('#stuEditModal').hidden=true;renderStuProfile();toast('Profile updated!')});return}
+const vq=e.target.closest('[data-vq]');if(vq){const sel=vq.dataset.vq,cor=vq.dataset.vqcor,ok=sel===cor,wsecs=Math.max(1,Math.round((Date.now()-activeVidMeta.startTs)/1000));fetch(API+'/api/manage/student/video-performance',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({year:stuYear,subject:activeVidMeta.subject,lecture_id:activeVidMeta.lectureId,lecture_title:activeVidMeta.title,video_asset_id:activeVidMeta.assetId,question_index:1,question_text:vq.dataset.vqtxt,selected_option:sel,correct_option:cor,is_correct:ok,watch_seconds:wsecs})}).then(r=>r.json()).then(d=>{if($('#svQuizMsg'))$('#svQuizMsg').textContent=(ok?'✅ Correct! ':'ℹ️ Saved! ')+'Recorded in your Video Performance table ('+d.watch_display+').';fetchStuTablesAndSlots();});return}
+const pv=e.target.closest('[data-spv]');if(pv){openVideoPlayer(pv.dataset.spv,pv.dataset.tlt);return}
 if(e.target.closest('#svclose')){$('#svid').pause();$('#svid').removeAttribute('src');$('#svv').hidden=true;return}
 const sv=e.target.closest('[data-sview]');if(sv){const id=+sv.dataset.sview,bx=$('#slv-'+id),lec=(stuData.lectures||[]).find(x=>x.id===id);if(bx&&lec){bx.hidden=!bx.hidden;setTrail([{label:'Published Lecture Slides'},{label:lec.title}]);if(!bx.hidden)bx.innerHTML=(lec.slides||[]).map(s=>`<div style="margin-bottom:8px"><b>Slide ${s.slide}:</b> ${(s.items||[]).map(esc).join(' • ')}</div>`).join('')||'No slide text available.'}return}
 const p=e.target.closest('[data-p]');if(p){pur=p.dataset.p;hub();return}

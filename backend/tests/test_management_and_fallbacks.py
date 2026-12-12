@@ -477,5 +477,163 @@ def test_dynamic_admin_tables_late_video_and_daily_work():
     assert "LATE_SUBMISSION" in late_row["late_submission_student_data"]
 
 
+def test_student_2_tables_profile_setup_and_hod_dashboard():
+    from sqlalchemy import inspect as sa_inspect
+    from app.db import engine
+
+    # 1. Verify HTML assets for HOD dashboard & post-signup Profile Setup
+    r_hod = client.get("/hod.html")
+    assert r_hod.status_code == 200 and "hodSlotGrid" in r_hod.text and "hodStaffList" in r_hod.text
+    r_login = client.get("/login.html")
+    assert r_login.status_code == 200 and "profile_setup" in r_login.text and "saveProfBtn" in r_login.text
+
+    # 2. HOD signup automatically routes redirect -> hod.html
+    r_hs = client.post(
+        "/api/auth/signup/admin",
+        json={
+            "name": "Dr. Kavita Kulkarni",
+            "employee_id": "HOD901",
+            "college": "Zeal Tech College",
+            "designation": "Head of Department",
+            "departments": "COMP",
+            "email": "hod.comp@zeal.edu",
+            "password": "Password123!",
+        },
+    )
+    assert r_hs.status_code == 201, r_hs.text
+    assert r_hs.json()["redirect"] == "hod.html"
+    tok_hod = r_hs.json()["token"]
+
+    # Two regular teachers at same college
+    r_t1 = client.post(
+        "/api/auth/signup/admin",
+        json={
+            "name": "Prof. Amit Desai",
+            "employee_id": "TCH902",
+            "college": "Zeal Tech College",
+            "designation": "Teacher",
+            "departments": "COMP",
+            "email": "amit@zeal.edu",
+            "password": "Password123!",
+        },
+    )
+    assert r_t1.status_code == 201 and r_t1.json()["redirect"] == "admin.html"
+    r_t2 = client.post(
+        "/api/auth/signup/admin",
+        json={
+            "name": "Prof. Neha Shah",
+            "employee_id": "TCH903",
+            "college": "Zeal Tech College",
+            "designation": "Teacher",
+            "departments": "COMP",
+            "email": "neha@zeal.edu",
+            "password": "Password123!",
+        },
+    )
+    assert r_t2.status_code == 201
+
+    # 3. Student signup creates 2 physical tables (yearly submissions + video/quiz performance)
+    r_st = client.post(
+        "/api/auth/signup/student",
+        json={
+            "name": "Tanvi Joshi",
+            "college": "Zeal Tech College",
+            "department": "COMP",
+            "division": "A",
+            "roll_number": "14",
+            "email": "tanvi@zeal.edu",
+            "password": "Password123!",
+        },
+    )
+    assert r_st.status_code == 201
+    tok_stu = r_st.json()["token"]
+
+    st_tbls = client.get("/api/manage/student/my-tables", headers={"Authorization": f"Bearer {tok_stu}"})
+    assert st_tbls.status_code == 200
+    st_names = [t["table_name"] for t in st_tbls.json()["tables"]]
+    assert any(n.startswith("stu_submissions_") for n in st_names)
+    assert any(n.startswith("stu_video_perf_") for n in st_names)
+    phys = set(sa_inspect(engine).get_table_names())
+    for n in st_names:
+        assert n in phys
+
+    # 4. Complete profile form for Student & HOD -> persisted on GET /api/manage/profile
+    up_st = client.post(
+        "/api/manage/profile",
+        headers={"Authorization": f"Bearer {tok_stu}"},
+        json={"full_name": "Tanvi Joshi", "phone": "9876543210", "city": "Pune", "qualification": "SE", "bio": "AI Enthusiast"},
+    )
+    assert up_st.status_code == 200 and up_st.json()["profile_completed"] is True and up_st.json()["city"] == "Pune"
+
+    # 5. Student submits assignment & answers video question -> stored in both dynamic student tables
+    r_sub = client.post(
+        "/api/manage/student/submit",
+        headers={"Authorization": f"Bearer {tok_stu}"},
+        data={"submission_type": "assignment", "subject": "DSA", "item_title": "Linked List Lab", "link_url": "https://example.com/ll", "year": "SE"},
+    )
+    assert r_sub.status_code == 201
+    r_vp = client.post(
+        "/api/manage/student/video-performance",
+        headers={"Authorization": f"Bearer {tok_stu}"},
+        json={
+            "year": "SE", "subject": "DSA", "lecture_title": "Linked Lists Intro",
+            "question_index": 1, "question_text": "What is head pointer?",
+            "selected_option": "First node reference", "correct_option": "First node reference",
+            "is_correct": True, "watch_seconds": 95,
+        },
+    )
+    assert r_vp.status_code == 201 and r_vp.json()["is_correct"] is True
+
+    st_after = client.get("/api/manage/student/my-tables", headers={"Authorization": f"Bearer {tok_stu}"}).json()
+    assert st_after["stats"]["total_submissions"] >= 1
+    assert st_after["stats"]["questions_answered"] == 1 and st_after["stats"]["accuracy_pct"] == 100
+
+    # 6. HOD inspects free teachers, allocates Prof. Amit to Monday 09:00-10:00, verifies student slot complete & daily load
+    ov1 = client.get(
+        "/api/manage/hod/overview?department=COMP&year=FE&division=A&day=Monday&time_slot=09:00-10:00",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+    ).json()
+    amit = next(s for s in ov1["staff_status"] if "Amit" in s["name"])
+    neha = next(s for s in ov1["staff_status"] if "Neha" in s["name"])
+    assert amit["is_free_at_slot"] is True and amit["lectures_today"] == 0
+
+    al = client.post(
+        "/api/manage/hod/allot-slot",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+        json={
+            "department": "COMP", "year": "FE", "division": "A",
+            "day_of_week": "Monday", "time_slot": "09:00-10:00",
+            "subject": "DSA", "staff_admin_id": amit["admin_id"],
+        },
+    )
+    assert al.status_code == 201 and al.json()["status"] == "Complete"
+
+    # Conflict guard: Amit is busy at 09:00-10:00 for another class, while Neha is FREE with 0 lectures (Recommended)
+    ov2 = client.get(
+        "/api/manage/hod/overview?department=COMP&year=SE&division=B&day=Monday&time_slot=09:00-10:00",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+    ).json()
+    amit2 = next(s for s in ov2["staff_status"] if s["admin_id"] == amit["admin_id"])
+    neha2 = next(s for s in ov2["staff_status"] if s["admin_id"] == neha["admin_id"])
+    assert amit2["is_free_at_slot"] is False and amit2["lectures_today"] == 1
+    assert neha2["is_free_at_slot"] is True and neha2["lectures_today"] == 0 and neha2["recommended"] is True
+
+    clash = client.post(
+        "/api/manage/hod/allot-slot",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+        json={
+            "department": "COMP", "year": "SE", "division": "B",
+            "day_of_week": "Monday", "time_slot": "09:00-10:00",
+            "subject": "DBMS", "staff_admin_id": amit["admin_id"],
+        },
+    )
+    assert clash.status_code == 409
+
+    # Student timetable shows HOD-allotted slot for COMP FE A
+    stu_slots = client.get("/api/manage/student/timetable-slots?year=FE", headers={"Authorization": f"Bearer {tok_stu}"}).json()
+    assert any(s["subject"] == "DSA" and "Amit" in s["staff_name"] and s["status"] == "Complete" for s in stu_slots)
+
+
+
 
 

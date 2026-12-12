@@ -17,14 +17,19 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import (
-    Admin, Base, ClassAnnouncement, StaffAllocation, StaffInstruction, Student,
-    StudentAttendance, StudentSubmission, UserProfilePhoto, engine, get_db,
+    Admin, Base, ClassAnnouncement, HodSlotAllotment, StaffAllocation,
+    StaffInstruction, Student, StudentAttendance, StudentSubmission,
+    UserProfile, UserProfilePhoto, engine, get_db,
 )
 from .lectures import _decode_user
 from .staff_tables import (
     detect_video_info, log_class_instruction, log_staff_work,
     log_student_interaction_to_staff_tables, provision_class_subject_table,
     read_admin_tables_summary,
+)
+from .student_tables import (
+    log_student_video_performance, log_student_year_submission,
+    read_student_tables_summary,
 )
 
 router = APIRouter(prefix="/api/manage", tags=["management"])
@@ -287,6 +292,14 @@ async def student_submit(
         content_type=ctype,
         due_at=due_dt,
     )
+    try:
+        log_student_year_submission(
+            db=db, stu=student, year=yr_clean, subject=clean_subj, submission_type=stype,
+            item_title=clean_title, teacher_name=alloc_name, submission_format=sub_format,
+            file_name=orig_name, link_url=link_clean, is_video_sent=is_video, is_late=is_late,
+        )
+    except Exception:
+        pass
     out = _sub_out(row)
     out.update({
         "submission_format": sub_format,
@@ -553,6 +566,16 @@ def _photo_url(db: Session, role: str, user_id: int) -> str:
     return f"/api/manage/profile/photo/{role}/{user_id}?v={v}"
 
 
+class ProfileUpdateIn(BaseModel):
+    full_name: str = ""
+    phone: str = ""
+    city: str = ""
+    qualification: str = ""
+    specialization: str = ""
+    bio: str = ""
+    portfolio_url: str = ""
+
+
 @router.get("/profile")
 def get_profile(authorization: str = Header(default=""), db: Session = Depends(get_db)):
     _ensure()
@@ -560,6 +583,16 @@ def get_profile(authorization: str = Header(default=""), db: Session = Depends(g
     if not user:
         raise HTTPException(401, "Please log in first.")
     photo = _photo_url(db, role, user.id)
+    ext = db.scalar(select(UserProfile).where(UserProfile.role == role, UserProfile.user_id == user.id))
+    extra = {
+        "phone": ext.phone if ext and ext.phone else getattr(user, "phone", ""),
+        "city": ext.city if ext else "",
+        "qualification": ext.qualification if ext else "",
+        "specialization": ext.specialization if ext else "",
+        "bio": ext.bio if ext else "",
+        "portfolio_url": ext.portfolio_url if ext else "",
+        "profile_completed": bool(ext.profile_completed) if ext else False,
+    }
     if role == "student":
         return {
             "role": "student",
@@ -571,6 +604,7 @@ def get_profile(authorization: str = Header(default=""), db: Session = Depends(g
             "division": user.division,
             "roll_number": user.roll_number,
             "photo_url": photo,
+            **extra,
         }
     return {
         "role": "admin",
@@ -581,9 +615,35 @@ def get_profile(authorization: str = Header(default=""), db: Session = Depends(g
         "employee_id": user.employee_id,
         "designation": user.designation,
         "departments": user.departments,
-        "phone": user.phone,
         "photo_url": photo,
+        **extra,
     }
+
+
+@router.post("/profile")
+def save_profile(b: ProfileUpdateIn, authorization: str = Header(default=""), db: Session = Depends(get_db)):
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if not user:
+        raise HTTPException(401, "Please log in first.")
+    if b.full_name.strip():
+        user.name = b.full_name.strip()[:100]
+    if role == "admin" and b.phone.strip():
+        user.phone = b.phone.strip()[:20]
+    ext = db.scalar(select(UserProfile).where(UserProfile.role == role, UserProfile.user_id == user.id))
+    if not ext:
+        ext = UserProfile(role=role, user_id=user.id)
+        db.add(ext)
+    ext.phone = b.phone.strip()[:30]
+    ext.city = b.city.strip()[:80]
+    ext.qualification = b.qualification.strip()[:120]
+    ext.specialization = b.specialization.strip()[:180]
+    ext.bio = b.bio.strip()[:1000]
+    ext.portfolio_url = b.portfolio_url.strip()[:300]
+    ext.profile_completed = True
+    ext.updated_at = _now()
+    db.commit()
+    return get_profile(authorization=authorization, db=db)
 
 
 @router.post("/profile/photo")
@@ -909,3 +969,272 @@ def record_admin_work_log(b: WorkLogIn, admin: Admin = Depends(_admin), db: Sess
 @router.get("/admin/my-tables")
 def admin_my_dynamic_tables(admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
     return read_admin_tables_summary(db, admin)
+
+
+# ================= STUDENT VIDEO PERFORMANCE, YEAR SUBMISSIONS & HOD ALLOTMENT =================
+class VideoPerfIn(BaseModel):
+    year: str = "FE"
+    subject: str = "General"
+    lecture_id: int | None = None
+    lecture_title: str = "Lecture Video"
+    video_asset_id: int | None = None
+    question_index: int = 1
+    question_text: str = ""
+    selected_option: str = ""
+    correct_option: str = ""
+    is_correct: bool = False
+    watch_seconds: int = 0
+
+
+@router.post("/student/video-performance", status_code=201)
+def record_student_video_perf(b: VideoPerfIn, student: Student = Depends(_student), db: Session = Depends(get_db)):
+    return log_student_video_performance(
+        db=db, stu=student, year=b.year, subject=b.subject, lecture_id=b.lecture_id,
+        lecture_title=b.lecture_title, video_asset_id=b.video_asset_id,
+        question_index=b.question_index, question_text=b.question_text,
+        selected_option=b.selected_option, correct_option=b.correct_option,
+        is_correct=b.is_correct, watch_seconds=b.watch_seconds,
+    )
+
+
+@router.get("/student/my-tables")
+def student_my_dynamic_tables(student: Student = Depends(_student), db: Session = Depends(get_db)):
+    return read_student_tables_summary(db, student)
+
+
+@router.get("/student/timetable-slots")
+def student_timetable_slots(
+    year: str = Query(default="FE"),
+    student: Student = Depends(_student),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    s_dept = _dept_code(student.department)
+    s_div = (student.division or "A").strip().upper()
+    yr = (year or "FE").strip().upper()
+    rows = db.scalars(
+        select(HodSlotAllotment).where(
+            HodSlotAllotment.college == student.college,
+            HodSlotAllotment.department == s_dept,
+            HodSlotAllotment.year == yr,
+            HodSlotAllotment.division == s_div,
+        )
+    ).all()
+    return [
+        {
+            "id": r.id, "day_of_week": r.day_of_week, "time_slot": r.time_slot,
+            "subject": r.subject, "staff_name": r.staff_name, "status": r.status,
+        }
+        for r in rows
+    ]
+
+
+HOD_TIME_SLOTS = ["09:00-10:00", "10:00-11:00", "11:00-12:00", "12:00-13:00", "14:00-15:00", "15:00-16:00"]
+HOD_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+
+@router.get("/hod/overview")
+def hod_overview(
+    department: str = Query(default=""),
+    year: str = Query(default="FE"),
+    division: str = Query(default="A"),
+    day: str = Query(default="Monday"),
+    time_slot: str = Query(default="09:00-10:00"),
+    admin: Admin = Depends(_admin),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    dept = _dept_code(department or (admin.departments or "COMP").split(",")[0])
+    yr = (year or "FE").strip().upper()
+    div = (division or "A").strip().upper()
+    day_clean = (day or "Monday").strip().capitalize()
+    if day_clean not in HOD_DAYS:
+        day_clean = "Monday"
+    slot_clean = (time_slot or HOD_TIME_SLOTS[0]).strip()
+
+    all_slots = db.scalars(
+        select(HodSlotAllotment).where(HodSlotAllotment.college == admin.college)
+    ).all()
+    class_slots = [
+        s for s in all_slots
+        if s.department == dept and s.year == yr and s.division == div and s.day_of_week == day_clean
+    ]
+    slot_map = {s.time_slot: s for s in class_slots}
+
+    grid = []
+    for sl in HOD_TIME_SLOTS:
+        hit = slot_map.get(sl)
+        grid.append({
+            "time_slot": sl,
+            "allotted": bool(hit),
+            "slot_id": hit.id if hit else None,
+            "subject": hit.subject if hit else "",
+            "staff_admin_id": hit.staff_admin_id if hit else None,
+            "staff_name": hit.staff_name if hit else "",
+            "status": "Complete" if hit else "Unassigned",
+        })
+
+    # Staff availability for the selected (day_clean, slot_clean) + daily lecture count across entire department/college
+    admins = db.scalars(select(Admin).where(Admin.college == admin.college).order_by(Admin.name)).all()
+    staff_status = []
+    for st in admins:
+        same_day = [s for s in all_slots if s.staff_admin_id == st.id and s.day_of_week == day_clean]
+        at_slot = next((s for s in same_day if s.time_slot == slot_clean), None)
+        week_cnt = sum(1 for s in all_slots if s.staff_admin_id == st.id)
+        staff_status.append({
+            "admin_id": st.id,
+            "name": st.name,
+            "email": st.email,
+            "designation": st.designation,
+            "departments": st.departments,
+            "is_free_at_slot": at_slot is None,
+            "busy_with": f"{at_slot.department} {at_slot.year}-{at_slot.division} · {at_slot.subject}" if at_slot else "",
+            "lectures_today": len(same_day),
+            "lectures_week": week_cnt,
+        })
+    # Sort so free teachers with fewest lectures today appear first (recommended for low-load assignment)
+    staff_status.sort(key=lambda x: (0 if x["is_free_at_slot"] else 1, x["lectures_today"], x["name"]))
+    if staff_status:
+        min_today = min((x["lectures_today"] for x in staff_status if x["is_free_at_slot"]), default=0)
+        for st in staff_status:
+            st["recommended"] = bool(st["is_free_at_slot"] and st["lectures_today"] == min_today)
+
+    # Whole-department Year -> Subject/Slot summary across FE/SE/TE/BE
+    dept_slots = [s for s in all_slots if s.department == dept]
+    dept_summary = {}
+    for ycode in ("FE", "SE", "TE", "BE"):
+        ys = [s for s in dept_slots if s.year == ycode]
+        dept_summary[ycode] = [
+            {
+                "id": s.id, "division": s.division, "day_of_week": s.day_of_week,
+                "time_slot": s.time_slot, "subject": s.subject, "staff_name": s.staff_name,
+            }
+            for s in ys
+        ]
+
+    return {
+        "department": dept,
+        "year": yr,
+        "division": div,
+        "day": day_clean,
+        "time_slot": slot_clean,
+        "time_slots": HOD_TIME_SLOTS,
+        "days": HOD_DAYS,
+        "completed_slots_count": sum(1 for g in grid if g["allotted"]),
+        "total_slots_count": len(grid),
+        "slot_grid": grid,
+        "staff_status": staff_status,
+        "dept_year_schedule": dept_summary,
+    }
+
+
+class HodAllotIn(BaseModel):
+    department: str
+    year: str
+    division: str
+    day_of_week: str
+    time_slot: str
+    subject: str
+    staff_admin_id: int
+
+
+@router.post("/hod/allot-slot", status_code=201)
+def hod_allot_slot(b: HodAllotIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    _ensure()
+    dept = _dept_code(b.department)
+    yr = (b.year or "FE").strip().upper()[:20]
+    div = (b.division or "A").strip().upper()[:10]
+    day = (b.day_of_week or "Monday").strip().capitalize()
+    slot = (b.time_slot or "09:00-10:00").strip()[:25]
+    subj = (b.subject or "").strip()[:100]
+    if not subj:
+        raise HTTPException(422, "Subject name is required.")
+    teacher = db.get(Admin, b.staff_admin_id)
+    if not teacher or teacher.college != admin.college:
+        raise HTTPException(404, "Selected teacher not found in your college.")
+
+    # Warn/prevent if teacher is already booked in another class at exact same day + time_slot
+    conflict = db.scalar(
+        select(HodSlotAllotment).where(
+            HodSlotAllotment.college == admin.college,
+            HodSlotAllotment.staff_admin_id == teacher.id,
+            HodSlotAllotment.day_of_week == day,
+            HodSlotAllotment.time_slot == slot,
+        )
+    )
+    if conflict and not (conflict.department == dept and conflict.year == yr and conflict.division == div):
+        raise HTTPException(
+            409,
+            f"{teacher.name} is already teaching {conflict.department} {conflict.year}-{conflict.division} ({conflict.subject}) at {slot} on {day}.",
+        )
+
+    existing = db.scalar(
+        select(HodSlotAllotment).where(
+            HodSlotAllotment.college == admin.college,
+            HodSlotAllotment.department == dept,
+            HodSlotAllotment.year == yr,
+            HodSlotAllotment.division == div,
+            HodSlotAllotment.day_of_week == day,
+            HodSlotAllotment.time_slot == slot,
+        )
+    )
+    if existing:
+        existing.subject = subj
+        existing.staff_admin_id = teacher.id
+        existing.staff_name = teacher.name
+        existing.staff_email = teacher.email
+        existing.hod_admin_id = admin.id
+        existing.status = "Complete"
+        existing.updated_at = _now()
+        row = existing
+    else:
+        row = HodSlotAllotment(
+            hod_admin_id=admin.id, college=admin.college, department=dept, year=yr,
+            division=div, day_of_week=day, time_slot=slot, subject=subj,
+            staff_admin_id=teacher.id, staff_name=teacher.name, staff_email=teacher.email,
+            status="Complete",
+        )
+        db.add(row)
+
+    # Also ensure StaffAllocation + dedicated class-subject SQL table exists for that teacher
+    al_exists = db.scalar(
+        select(StaffAllocation).where(
+            StaffAllocation.admin_id == teacher.id,
+            StaffAllocation.department == dept,
+            StaffAllocation.year == yr,
+            StaffAllocation.division == div,
+            StaffAllocation.subject == subj,
+        )
+    )
+    if not al_exists:
+        db.add(StaffAllocation(
+            admin_id=teacher.id, college=admin.college, staff_name=teacher.name,
+            staff_email=teacher.email, department=dept, year=yr, division=div, subject=subj,
+        ))
+    db.commit()
+    db.refresh(row)
+
+    cls_tbl = provision_class_subject_table(db, teacher, dept, yr, div, subj)
+    try:
+        log_staff_work(
+            db, admin, "hod_allot_slot",
+            f"Allotted {subj} ({dept} {yr}-{div} {day} {slot}) -> {teacher.name}",
+            department=dept, year=yr, division=div, subject=subj,
+        )
+    except Exception:
+        pass
+    return {
+        "id": row.id, "department": row.department, "year": row.year, "division": row.division,
+        "day_of_week": row.day_of_week, "time_slot": row.time_slot, "subject": row.subject,
+        "staff_name": row.staff_name, "status": row.status, "table_name": cls_tbl,
+    }
+
+
+@router.delete("/hod/allot-slot/{slot_id}")
+def hod_delete_slot(slot_id: int, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    row = db.get(HodSlotAllotment, slot_id)
+    if not row or row.college != admin.college:
+        raise HTTPException(404, "Slot allotment not found.")
+    db.delete(row)
+    db.commit()
+    return {"deleted": slot_id}

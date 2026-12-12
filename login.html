@@ -79,7 +79,7 @@ const $=s=>document.querySelector(s);
 localStorage.removeItem('cm_token');
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
 
-function saveLogin(j){localStorage.setItem('cm_token',j.token);localStorage.setItem('cm_user',JSON.stringify({role:j.role,name:j.name}))}
+function saveLogin(j){localStorage.setItem('cm_token',j.token);localStorage.setItem('cm_user',JSON.stringify({role:j.role,name:j.name,designation:j.designation||'',redirect:j.redirect||''}))}
 async function socialLogin(kind){
  const cfg=window.FIREBASE_CONFIG;
  if(!cfg||!cfg.apiKey){toast('Firebase is not set up yet. Add your settings in js/firebase-config.js.');return}
@@ -94,7 +94,7 @@ async function socialLogin(kind){
   const r=await fetch(API+'/api/auth/social',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role,id_token:idToken})}),j=await r.json().catch(()=>({}));
   if(r.status===404&&j.detail&&j.detail.email){mode='signup';render();const n=$('#nm'),m=$('#em');if(n)n.value=j.detail.name||'';if(m)m.value=j.detail.email;$('#err').textContent=j.detail.message;return}
   if(!r.ok){toast(typeof j.detail==='string'?j.detail:'Social login failed. Try again.');return}
-  saveLogin(j);location.href=j.role==='student'?'student.html':'admin.html';
+  saveLogin(j);location.href=j.redirect||(j.role==='student'?'student.html':'admin.html');
  }catch(e){if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')return;toast('Social login failed: '+(e.code||e.message))}
 }
 async function send(){
@@ -106,8 +106,8 @@ async function send(){
  try{
   const r=await fetch(API+url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),j=await r.json().catch(()=>({}));
   if(!r.ok){const d=j.detail;fail(Array.isArray(d)?'Please check: '+d[0].loc[d[0].loc.length-1]+' - '+d[0].msg:d||'Something went wrong. Try again.');g.disabled=false;g.textContent=txt;return}
-  localStorage.setItem('cm_token',j.token);localStorage.setItem('cm_user',JSON.stringify({role:j.role,name:j.name}));
-  if(mode==='signup'){who=j.name;step=0;done='tour';render()}else location.href=j.role==='student'?'student.html':'admin.html';
+  saveLogin(j);targetDash=j.redirect||(j.role==='student'?'student.html':'admin.html');
+  if(mode==='signup'){who=j.name;done='profile_setup';render()}else location.href=targetDash;
  }catch(e){fail('Cannot reach the server. Start the backend, then open this page from http://127.0.0.1:8000');g.disabled=false;g.textContent=txt}
 }
 const COPY={student:{h:'Join your class, <em>stay on track.</em>',p:['Mark attendance with your own QR','Ask a doubt and get a simpler explanation','See your timetable in one place']},
@@ -117,7 +117,7 @@ g:'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill
 gh:'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.7 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3"/></svg>',
 ms:'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="9.5" height="9.5" fill="#f25022"/><rect x="12.5" y="2" width="9.5" height="9.5" fill="#7fba00"/><rect x="2" y="12.5" width="9.5" height="9.5" fill="#00a4ef"/><rect x="12.5" y="12.5" width="9.5" height="9.5" fill="#ffb900"/></svg>',
 dl:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1f4d4a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l8 3v6c0 5-3.4 9-8 11-4.6-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>'};
-let role='student',mode='login',done=null,who='',step=0;
+let role='student',mode='login',done=null,who='',step=0,targetDash='student.html',pendingPhotoFile=null;
 const inp=(id,l,t='text',p='',full=false)=>`<label class="fl ${full?'full':''}">${l}<input id="${id}" name="cm_${id}" type="${t}" placeholder="${p}" autocomplete="${t==='password'?'new-password':'off'}" autocapitalize="off" spellcheck="false" data-req></label>`;
 const sel=(id,l,o)=>`<label class="fl"><span>${l}</span><select id="${id}">${o.map(x=>`<option>${x}</option>`).join('')}</select></label>`;
 const social=`<div class="sw">
@@ -138,6 +138,42 @@ admin:[['people','Manage all student details','See students by department, class
 function render(){
  $('#lh').innerHTML=COPY[role].h;$('#lp').innerHTML=COPY[role].p.map(x=>`<li>${x}</li>`).join('');
  const c=$('#card');
+ if(done==='profile_setup'){
+  c.innerHTML=`<p class="who">Step 2 of 2 · Complete your ${role==='student'?'Student':'Staff / HOD'} profile</p>
+  <h2 style="margin-bottom:4px">Set up your profile &amp; photo</h2>
+  <p class="sub">Your photo and details will appear permanently on your ${targetDash==='hod.html'?'HOD Dashboard sidebar':'Dashboard'}.</p>
+  <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+    <div id="pfPrev" style="width:76px;height:76px;border-radius:16px;border:2.5px solid var(--mark);background:var(--paper);display:grid;place-items:center;overflow:hidden;font:800 1.6rem 'Bricolage Grotesque';color:var(--board)">${(who||'U').slice(0,2).toUpperCase()}</div>
+    <label class="sbtn" style="width:auto;padding:9px 14px;cursor:pointer">📷 Upload Profile Photo<input type="file" id="pfPhoto" accept="image/*" style="display:none"></label>
+  </div>
+  <div class="fields">
+    <label class="fl full">Full Name<input id="pfName" type="text" value="${who.replace(/"/g,'&quot;')}"></label>
+    <label class="fl">Phone / WhatsApp<input id="pfPhone" type="tel" placeholder="10-digit number"></label>
+    <label class="fl">City<input id="pfCity" type="text" placeholder="e.g. Pune"></label>
+    <label class="fl">${role==='student'?'Current Year':'Qualification'}<input id="pfQual" type="text" placeholder="${role==='student'?'e.g. Second Year (SE)':'e.g. M.Tech / Ph.D.'}"></label>
+    <label class="fl">${role==='student'?'Interests / Skills':'Specialization'}<input id="pfSpec" type="text" placeholder="${role==='student'?'e.g. AI, Web Dev, DSA':'e.g. Machine Learning, DBMS'}"></label>
+    <label class="fl full">Portfolio / LinkedIn (optional)<input id="pfPort" type="text" placeholder="https://..."></label>
+    <label class="fl full">Short Bio<input id="pfBio" type="text" placeholder="Tell students/colleagues a little about yourself"></label>
+  </div>
+  <p class="err" id="pfErr" role="alert"></p>
+  <button class="go" id="saveProfBtn">Save Profile &amp; Open Dashboard</button>
+  <p class="sw2"><a href="${targetDash}">Skip for now and open dashboard</a></p>`;
+  const pIn=$('#pfPhoto');if(pIn)pIn.onchange=()=>{const f=pIn.files[0];if(!f)return;pendingPhotoFile=f;const u=URL.createObjectURL(f);$('#pfPrev').innerHTML=`<img src="${u}" alt="Preview" style="width:100%;height:100%;object-fit:cover">`;};
+  $('#saveProfBtn').onclick=async()=>{
+    const btn=$('#saveProfBtn');btn.disabled=true;btn.textContent='Saving profile...';
+    const tok=localStorage.getItem('cm_token')||'';
+    try{
+      if(pendingPhotoFile){
+        const fd=new FormData();fd.append('file',pendingPhotoFile);
+        await fetch(API+'/api/manage/profile/photo',{method:'POST',headers:{Authorization:'Bearer '+tok},body:fd});
+      }
+      const res=await fetch(API+'/api/manage/profile',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({full_name:$('#pfName').value,phone:$('#pfPhone').value,city:$('#pfCity').value,qualification:$('#pfQual').value,specialization:$('#pfSpec').value,bio:$('#pfBio').value,portfolio_url:$('#pfPort').value})});
+      if(!res.ok)throw new Error('Could not save profile');
+      location.href=targetDash;
+    }catch(ex){$('#pfErr').textContent=ex.message;btn.disabled=false;btn.textContent='Save Profile & Open Dashboard';}
+  };
+  return;
+ }
  if(done==='tour'){const T=TOUR[role],n=T.length,t=T[step],last=step===n-1;
  c.innerHTML=`<div class="tour"><p class="who">Welcome${who?', '+who.split(' ')[0]:''}. Your ${role} account is ready.</p>
  <div class="dots" aria-label="Step ${step+1} of ${n}">${T.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div>

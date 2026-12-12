@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from .config import get_settings
 from .db import Admin, AdminLogin, Student, StudentLogin, get_db
 from .staff_tables import log_staff_work, provision_admin_default_tables
+from .student_tables import provision_student_default_tables
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -86,12 +87,19 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+def _is_hod(user) -> bool:
+    d = (getattr(user, "designation", "") or "").strip().lower()
+    return "hod" in d or "head of department" in d or "head of dept" in d
+
+
 def _reply(role: str, user) -> dict:
+    redir = "student.html" if role == "student" else ("hod.html" if _is_hod(user) else "admin.html")
     return {
         "role": role,
         "name": user.name,
+        "designation": getattr(user, "designation", "") or "",
         "token": make_token(role, user.id),
-        "redirect": "student.html" if role == "student" else "admin.html",
+        "redirect": redir,
     }
 
 
@@ -134,6 +142,11 @@ def signup_student(b: StudentSignup, db: Session = Depends(get_db)):
     s = Student(**b.model_dump(exclude={"password"}), password_hash=hash_password(b.password))
     db.add(s)
     db.commit()
+    db.refresh(s)
+    try:
+        provision_student_default_tables(db, s)
+    except Exception:
+        pass
     return _reply("student", s)
 
 

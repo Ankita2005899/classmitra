@@ -86,7 +86,8 @@ def get_department(dept_id: str):
 SITE_DIR = Path(__file__).resolve().parents[2]
 PAGES = {
     "/": "login.html", "/index.html": "index.html", "/login.html": "login.html",
-    "/student.html": "student.html", "/admin.html": "admin.html", "/studio.html": "studio.html",
+    "/student.html": "student.html", "/admin.html": "admin.html", "/hod.html": "hod.html", "/hod": "hod.html",
+    "/studio.html": "studio.html",
     "/lecture-studio.html": "lecture-studio.html", "/lecture-studio": "lecture-studio.html",
     "/smartboard.html": "smartboard.html", "/smartboard": "smartboard.html",
 }

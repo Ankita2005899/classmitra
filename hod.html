@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HOD Dashboard · ClassMitra</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#eef1f4;--card:#fff;--ink:#14212b;--muted:#5b6b78;--line:#d5dce2;--board:#1f4d4a;--deep:#163836;--chalk:#f2efe4;--mark:#e8a317;--mark-ink:#2a1d00;--alert:#c2412d;--ok:#2f7d4f;--r:14px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15.5px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+h1,h2,h3,.brand,.btn{font-family:"Bricolage Grotesque",sans-serif}
+h2{margin:0 0 4px;font-size:1.22rem}h3{margin:0;font-size:1rem}p{margin:0}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.3rem;color:var(--ink);text-decoration:none;margin-right:auto}
+.hi{color:var(--muted);font-weight:600}.top a.out{color:var(--board);font-weight:600}
+.top .navbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:9px;text-decoration:none;font:700 .86rem "Bricolage Grotesque",sans-serif;border:1.5px solid var(--line);color:var(--ink);background:#fff;transition:.15s}
+.top .navbtn:hover{border-color:var(--board)}.top .navbtn.go{background:var(--board);border-color:var(--board);color:#fff}
+.top .navbtn.mark{background:var(--mark);border-color:var(--mark);color:var(--mark-ink)}
+
+.trail-bar{max-width:1360px;margin:14px auto 0;padding:0 24px}
+.trail-inner{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:9px 14px;font-size:.88rem}
+.trail-step{border:0;background:var(--paper);color:var(--board);font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;font-family:inherit}
+.trail-step.cur{background:var(--board);color:#fff;cursor:default}.trail-sep{color:var(--muted);font-weight:700}
+
+.shell{max-width:1360px;margin:0 auto;padding:18px 24px 32px;display:grid;grid-template-columns:310px 1fr;gap:22px;align-items:start}
+@media(max-width:980px){.shell{grid-template-columns:1fr}}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;box-shadow:0 4px 14px rgba(20,33,43,.04)}
+.sub{color:var(--muted);font-size:.9rem;margin-bottom:12px}
+
+.side-prof{position:sticky;top:16px}
+@media(max-width:980px){.side-prof{position:static}}
+.prof-center{display:flex;flex-direction:column;align-items:center;text-align:center;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.prof-name-top{margin:0 0 10px;font:800 1.25rem "Bricolage Grotesque",sans-serif;color:var(--board)}
+.prof-img-box{width:128px;height:128px;border-radius:20px;border:3px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;margin-bottom:10px;box-shadow:0 10px 24px rgba(20,33,43,.1)}
+.prof-img-box img{width:100%;height:100%;object-fit:cover}.prof-init{font:800 2.4rem "Bricolage Grotesque",sans-serif;color:var(--board)}
+.prof-role{display:inline-block;background:var(--board);color:#fff;font-size:.75rem;font-weight:800;padding:3px 11px;border-radius:99px;margin-top:6px;text-transform:uppercase}
+.prof-up{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:.78rem;font-weight:700;cursor:pointer}.prof-up input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.prof-kv-list{display:grid;gap:8px;margin-top:14px}.prof-kv{background:var(--paper);border-radius:9px;padding:7px 11px;font-size:.85rem}.prof-kv small{display:block;color:var(--muted);font-size:.73rem}.prof-kv b{color:var(--ink);word-break:break-word}
+
+.main-col{display:grid;gap:20px;min-width:0}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:10px 0 4px}
+.flb{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:600;color:var(--muted)}
+select,input[type=text]{padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;font:inherit;background:#fff;color:var(--ink);min-width:0;width:100%}
+select:focus,input:focus{outline:none;border-color:var(--board)}
+
+.btn{border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer;background:var(--mark);color:var(--mark-ink);transition:.15s}.btn:hover{transform:translateY(-1px)}
+.btn.go{background:var(--board);color:#fff}.btn.g{background:#fff;border:1.5px solid var(--line);color:var(--ink)}.btn.sm{padding:6px 12px;font-size:13px}
+
+.slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:10px}
+.slot-card{border:1.5px solid var(--line);border-radius:12px;padding:13px;background:var(--paper);display:flex;flex-direction:column;gap:6px}
+.slot-card.done{border-color:#93d3af;background:#effaf3}
+.slot-card.sel{box-shadow:0 0 0 2.5px var(--mark)}
+.slot-hd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:.92rem}
+.tg{font-size:.74rem;font-weight:700;padding:2px 9px;border-radius:99px}.tg.y{background:#dff3e6;color:var(--ok)}.tg.n{background:#fde8e4;color:var(--alert)}.tg.rec{background:#fff3d6;color:#7a5200}
+
+.allot-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end;margin:10px 0 14px}
+.staff-list{display:grid;gap:10px;max-height:360px;overflow:auto}
+.st-row{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;border:1.5px solid var(--line);border-radius:11px;padding:11px 14px;background:#fff}
+.st-row.rec{border-color:var(--mark);background:#fffdf6}
+.st-row.busy{opacity:.82;background:#f8f9fa}
+
+.yr-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.yr-box{border:1.5px solid var(--line);border-radius:11px;padding:12px;background:var(--paper)}
+.yr-box h3{margin-bottom:8px;color:var(--board)}
+.yr-item{background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:.83rem}
+
+.tv{position:fixed;inset:0;background:rgba(6,16,12,.78);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}.tv[hidden]{display:none}
+.tbox{background:var(--card);border-radius:18px;width:100%;max-width:520px;padding:22px;position:relative}
+.tbox .x{position:absolute;top:8px;right:14px;border:0;background:none;font-size:28px;cursor:pointer;color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.3s;z-index:60}.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<script src="static/theme.js"></script>
+<script>
+(function(){try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');
+if(!u||!t||u.role!=='admin'){location.replace('login.html');return}
+var api=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
+fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r){if(r.status===401){localStorage.removeItem('cm_token');localStorage.removeItem('cm_user');location.replace('login.html')}}).catch(function(){})}catch(e){location.replace('login.html')}})();
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="hod.html"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e8a317"/><path d="M26 13A10 10 0 1 0 26 27" fill="none" stroke="#1f4d4a" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="20" r="3.2" fill="#1f4d4a"/></svg>ClassMitra</a>
+  <a class="navbtn go" href="lecture-studio.html">🎬 Lecture Studio</a>
+  <a class="navbtn mark" href="smartboard.html">📺 Smart TV Board</a>
+  <a class="navbtn" href="admin.html#/">⚙️ Division Admin View</a>
+  <span class="hi" id="hi">HOD Dashboard</span>
+  <a class="out" href="login.html">Log out</a>
+</header>
+
+<div class="trail-bar"><div class="trail-inner" id="hodTrail" aria-label="HOD navigation trail"></div></div>
+
+<div class="shell">
+  <aside class="card side-prof" id="hodSidebar">Loading HOD Profile…</aside>
+
+  <main class="main-col">
+    <section class="card">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+        <div>
+          <h2>Department Subject Allotment &amp; Class Timetable Control</h2>
+          <p class="sub" style="margin:0">Inspect every year &amp; division's time slots, see which teachers are free vs busy and how many lectures they took today, and allot periods smoothly.</p>
+        </div>
+        <span class="tg y" id="slotDoneBadge">0 / 6 Slots Complete</span>
+      </div>
+      <div class="filters">
+        <label class="flb">Department<select id="fDept"><option value="COMP">COMP</option><option value="IT">IT</option><option value="AIDS">AIDS</option><option value="ENTC">ENTC</option><option value="MECH">MECH</option><option value="CIVIL">CIVIL</option><option value="ELEC">ELEC</option></select></label>
+        <label class="flb">Academic Year<select id="fYear"><option value="FE">FE (First Year)</option><option value="SE">SE (Second Year)</option><option value="TE">TE (Third Year)</option><option value="BE">BE (Fourth Year)</option></select></label>
+        <label class="flb">Division<select id="fDiv"><option value="A">Division A</option><option value="B">Division B</option><option value="C">Division C</option><option value="D">Division D</option></select></label>
+        <label class="flb">Day<select id="fDay"><option value="Monday">Monday</option><option value="Tuesday">Tuesday</option><option value="Wednesday">Wednesday</option><option value="Thursday">Thursday</option><option value="Friday">Friday</option><option value="Saturday">Saturday</option></select></label>
+      </div>
+      <div class="slot-grid" id="hodSlotGrid">Loading time slots…</div>
+    </section>
+
+    <section class="card">
+      <h2>Allot Subject &amp; Period (Live Free-Staff &amp; Daily Lecture Advisor)</h2>
+      <p class="sub">Pick a Time Slot &amp; enter a Subject — teachers who are <b>FREE</b> at that time and took <b>fewer lectures today</b> are highlighted first.</p>
+      <div class="allot-form">
+        <label class="flb">Time Slot<select id="alSlot"></select></label>
+        <label class="flb">Subject<input id="alSubject" type="text" placeholder="e.g. DSA / DBMS / Subject 1" value="Subject 1"></label>
+        <label class="flb">Assign Teacher<select id="alTeacher"></select></label>
+        <button type="button" class="btn go" id="allotBtn">✅ Allot Teacher to Slot</button>
+      </div>
+      <h3 style="margin:6px 0 8px">Staff Availability &amp; Daily Lecture Load (<span id="loadDayLbl">Monday · 09:00-10:00</span>)</h3>
+      <div class="staff-list" id="hodStaffList">Loading staff availability…</div>
+    </section>
+
+    <section class="card">
+      <h2>Department Overview: Year-Wise Subjects, Teachers &amp; Time Slots (<span id="deptOverLbl">COMP</span>)</h2>
+      <p class="sub">Every year of your department and which subject + teacher occupies each time slot.</p>
+      <div class="yr-cols" id="hodDeptOverview">Loading department overview…</div>
+    </section>
+  </main>
+</div>
+
+<div class="tv" id="editProfModal" hidden>
+  <div class="tbox" role="dialog" aria-modal="true" aria-label="Edit Profile">
+    <button class="x" id="closeEditProf" aria-label="Close">&times;</button>
+    <h2 style="margin-bottom:4px">Edit HOD Profile Details</h2>
+    <p class="sub">Update your personal and academic profile details shown in the left panel.</p>
+    <div style="display:grid;gap:10px">
+      <label class="flb">Full Name<input id="epName" type="text"></label>
+      <label class="flb">Phone / WhatsApp<input id="epPhone" type="text"></label>
+      <label class="flb">City<input id="epCity" type="text"></label>
+      <label class="flb">Qualification<input id="epQual" type="text"></label>
+      <label class="flb">Specialization<input id="epSpec" type="text"></label>
+      <label class="flb">Bio<input id="epBio" type="text"></label>
+      <label class="flb">Portfolio / LinkedIn<input id="epPort" type="text"></label>
+      <button type="button" class="btn go" id="saveEditProfBtn">Save Profile</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s);
+const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
+const AH=()=>({Authorization:'Bearer '+(localStorage.getItem('cm_token')||'')});
+const esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)};
+
+let prof=null,hodData=null,trailSteps=[];
+function setTrail(extra){
+  if(extra!==undefined)trailSteps=extra;
+  const root=((prof&&prof.name)||'HOD')+' Dashboard';
+  const base=[{label:root},{label:$('#fDept').value},{label:$('#fYear').value+' · Div '+$('#fDiv').value},{label:$('#fDay').value}];
+  const all=base.concat((trailSteps||[]).map(x=>({label:x})));
+  $('#hodTrail').innerHTML=all.map((s,i)=>`${i?'<span class="trail-sep">&rsaquo;</span>':''}<span class="trail-step ${i===all.length-1?'cur':''}">${esc(s.label)}</span>`).join('');
+}
+
+function renderSidebar(){
+  const p=prof||{};const name=p.name||'Head of Department';
+  document.title=name+' · HOD Dashboard · ClassMitra';
+  $('#hi').textContent=name+' (HOD Dashboard)';
+  const init=(name.split(/\s+/).map(x=>x[0]).slice(0,2).join('')||'H').toUpperCase();
+  const img=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:`<span class="prof-init">${esc(init)}</span>`;
+  $('#hodSidebar').innerHTML=`<div class="prof-center">
+    <h2 class="prof-name-top">${esc(name)}</h2>
+    <div class="prof-img-box">${img}</div>
+    <label class="prof-up">📷 Upload / Change Photo<input type="file" id="hodPhotoIn" accept="image/*"></label>
+    <span class="prof-role">${esc(p.designation||'Head of Department')}</span>
+  </div>
+  <div class="prof-kv-list">
+    <div class="prof-kv"><small>Employee ID</small><b>${esc(p.employee_id||'—')}</b></div>
+    <div class="prof-kv"><small>Department(s)</small><b>${esc(p.departments||'—')}</b></div>
+    <div class="prof-kv"><small>College</small><b>${esc(p.college||'—')}</b></div>
+    <div class="prof-kv"><small>Email</small><b>${esc(p.email||'—')}</b></div>
+    ${p.phone?`<div class="prof-kv"><small>Phone</small><b>${esc(p.phone)}</b></div>`:''}
+    ${p.qualification?`<div class="prof-kv"><small>Qualification</small><b>${esc(p.qualification)}</b></div>`:''}
+    ${p.specialization?`<div class="prof-kv"><small>Specialization</small><b>${esc(p.specialization)}</b></div>`:''}
+    ${p.city?`<div class="prof-kv"><small>City</small><b>${esc(p.city)}</b></div>`:''}
+    ${p.bio?`<div class="prof-kv"><small>About</small><b>${esc(p.bio)}</b></div>`:''}
+  </div>
+  <button type="button" class="btn g sm" id="openEditProf" style="width:100%;margin-top:12px">✏️ Edit Profile Details</button>`;
+  setTrail();
+}
+
+async function loadProfile(){
+  const r=await fetch(API+'/api/manage/profile',{headers:AH()});
+  if(r.ok){
+    prof=await r.json();
+    const d=(prof.departments||'COMP').split(/[,/&]+/)[0].trim().toUpperCase();
+    if([...$('#fDept').options].some(o=>o.value===d))$('#fDept').value=d;
+    renderSidebar();
+    loadHodOverview();
+  }
+}
+
+async function loadHodOverview(){
+  const dept=$('#fDept').value,yr=$('#fYear').value,div=$('#fDiv').value,day=$('#fDay').value,sl=$('#alSlot').value||'09:00-10:00';
+  const r=await fetch(`${API}/api/manage/hod/overview?department=${encodeURIComponent(dept)}&year=${yr}&division=${div}&day=${day}&time_slot=${encodeURIComponent(sl)}`,{headers:AH()});
+  if(!r.ok)return;
+  hodData=await r.json();
+  $('#slotDoneBadge').textContent=`${hodData.completed_slots_count} / ${hodData.total_slots_count} Slots Complete`;
+  $('#loadDayLbl').textContent=`${hodData.day} · ${hodData.time_slot}`;
+  $('#deptOverLbl').textContent=hodData.department;
+
+  if(!$('#alSlot').options.length){
+    $('#alSlot').innerHTML=hodData.time_slots.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  }
+  $('#alSlot').value=hodData.time_slot;
+
+  $('#hodSlotGrid').innerHTML=hodData.slot_grid.map(g=>`<div class="slot-card ${g.allotted?'done':''} ${g.time_slot===hodData.time_slot?'sel':''}">
+    <div class="slot-hd"><span>⏰ ${esc(g.time_slot)}</span><span class="tg ${g.allotted?'y':'n'}">${g.allotted?'Complete ✓':'Unassigned'}</span></div>
+    <div><b>${g.allotted?esc(g.subject):'No subject allotted'}</b></div>
+    <small style="color:var(--muted)">${g.allotted?'Teacher: '+esc(g.staff_name):'Select to allot a free teacher'}</small>
+    <div style="display:flex;gap:6px;margin-top:4px">
+      <button type="button" class="btn g sm" data-pickslot="${esc(g.time_slot)}" data-picksj="${esc(g.subject)}">Pick Slot</button>
+      ${g.slot_id?`<button type="button" class="btn g sm" data-delslot="${g.slot_id}">Clear</button>`:''}
+    </div>
+  </div>`).join('');
+
+  $('#alTeacher').innerHTML=hodData.staff_status.map(st=>`<option value="${st.admin_id}">${esc(st.name)} — ${st.is_free_at_slot?'FREE':'BUSY'} (${st.lectures_today} lec today)${st.recommended?' ★ Recommended':''}</option>`).join('');
+
+  $('#hodStaffList').innerHTML=hodData.staff_status.map(st=>`<div class="st-row ${st.recommended?'rec':''} ${st.is_free_at_slot?'':'busy'}">
+    <div>
+      <b>${esc(st.name)}</b> <span class="tg ${st.is_free_at_slot?'y':'n'}">${st.is_free_at_slot?'FREE at '+esc(hodData.time_slot):'BUSY: '+esc(st.busy_with)}</span>
+      ${st.recommended?'<span class="tg rec">⭐ Fewer Lectures Today</span>':''}
+      <br><small style="color:var(--muted)">${esc(st.designation)} · ${esc(st.departments)} · <b>${st.lectures_today}</b> lecture(s) today · <b>${st.lectures_week}</b> this week</small>
+    </div>
+    <div>${st.is_free_at_slot?`<button type="button" class="btn go sm" data-quickallot="${st.admin_id}">Allot This Period</button>`:'<span class="sub" style="margin:0">Booked</span>'}</div>
+  </div>`).join('')||'<p class="sub">No staff accounts found in this college yet.</p>';
+
+  const ys=hodData.dept_year_schedule||{};
+  $('#hodDeptOverview').innerHTML=['FE','SE','TE','BE'].map(y=>{
+    const items=ys[y]||[];
+    return `<div class="yr-box"><h3>${y} (${items.length} slot${items.length===1?'':'s'})</h3>${items.length?items.map(it=>`<div class="yr-item"><b>Div ${esc(it.division)} · ${esc(it.day_of_week)} ${esc(it.time_slot)}</b><br>${esc(it.subject)} · <span style="color:var(--board)">${esc(it.staff_name)}</span></div>`).join(''):'<p class="sub" style="margin:0">No slots allotted yet.</p>'}</div>`;
+  }).join('');
+  setTrail();
+}
+
+async function allotSlot(overrideTeacherId){
+  const tid=overrideTeacherId||+$('#alTeacher').value;
+  const subj=($('#alSubject').value||'').trim();
+  if(!subj){toast('Enter a subject name first.');return}
+  const body={
+    department:$('#fDept').value,year:$('#fYear').value,division:$('#fDiv').value,
+    day_of_week:$('#fDay').value,time_slot:$('#alSlot').value,subject:subj,staff_admin_id:tid,
+  };
+  const r=await fetch(API+'/api/manage/hod/allot-slot',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){toast(j.detail||'Could not allot slot.');return}
+  setTrail([`Allotted ${j.subject} (${j.time_slot} -> ${j.staff_name})`]);
+  toast(`Slot Complete! Assigned ${j.subject} to ${j.staff_name}`);
+  loadHodOverview();
+}
+
+document.addEventListener('change',e=>{
+  if(['fDept','fYear','fDiv','fDay','alSlot'].includes(e.target.id)){
+    if(e.target.id==='alSlot')setTrail(['Slot '+e.target.value]);
+    loadHodOverview();
+  }
+  if(e.target.id==='hodPhotoIn'){
+    const f=e.target.files[0];if(!f)return;
+    const fd=new FormData();fd.append('file',f);
+    fetch(API+'/api/manage/profile/photo',{method:'POST',headers:AH(),body:fd}).then(r=>r.json()).then(d=>{if(d.photo_url){prof.photo_url=d.photo_url;renderSidebar();toast('Photo saved!')}});
+    e.target.value='';
+  }
+});
+document.addEventListener('click',e=>{
+  const p=e.target.closest('[data-pickslot]');if(p){$('#alSlot').value=p.dataset.pickslot;if(p.dataset.picksj)$('#alSubject').value=p.dataset.picksj;setTrail(['Selected '+p.dataset.pickslot]);loadHodOverview();return}
+  const qa=e.target.closest('[data-quickallot]');if(qa){allotSlot(+qa.dataset.quickallot);return}
+  const ds=e.target.closest('[data-delslot]');if(ds){fetch(API+'/api/manage/hod/allot-slot/'+ds.dataset.delslot,{method:'DELETE',headers:AH()}).then(()=>{toast('Slot cleared');loadHodOverview()});return}
+  if(e.target.id==='allotBtn'){allotSlot();return}
+  if(e.target.id==='openEditProf'){
+    const p=prof||{};$('#epName').value=p.name||'';$('#epPhone').value=p.phone||'';$('#epCity').value=p.city||'';
+    $('#epQual').value=p.qualification||'';$('#epSpec').value=p.specialization||'';$('#epBio').value=p.bio||'';$('#epPort').value=p.portfolio_url||'';
+    $('#editProfModal').hidden=false;return;
+  }
+  if(e.target.id==='closeEditProf'){$('#editProfModal').hidden=true;return}
+  if(e.target.id==='saveEditProfBtn'){
+    fetch(API+'/api/manage/profile',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({full_name:$('#epName').value,phone:$('#epPhone').value,city:$('#epCity').value,qualification:$('#epQual').value,specialization:$('#epSpec').value,bio:$('#epBio').value,portfolio_url:$('#epPort').value})}).then(r=>r.json()).then(d=>{prof=d;$('#editProfModal').hidden=true;renderSidebar();toast('Profile updated!')});
+  }
+});
+loadProfile();
+</script>
+</body>
+</html>

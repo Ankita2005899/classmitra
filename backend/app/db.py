@@ -296,6 +296,67 @@ class StaffInstruction(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
+class StudentDynamicTable(Base):
+    """Registry of SQL tables automatically provisioned when a Student creates an account."""
+
+    __tablename__ = "student_dynamic_tables"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    student_id: Mapped[int] = mapped_column(ForeignKey("create_account_student.id"))
+    student_name: Mapped[str] = mapped_column(String(100))
+    table_name: Mapped[str] = mapped_column(String(80), unique=True)
+    table_kind: Mapped[str] = mapped_column(String(30))  # submissions_year | video_performance
+    department: Mapped[str] = mapped_column(String(60), default="COMP")
+    division: Mapped[str] = mapped_column(String(20), default="A")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class UserProfile(Base):
+    """Extended profile details filled after account creation for Student, Admin & HOD."""
+
+    __tablename__ = "user_profiles"
+    __table_args__ = (UniqueConstraint("role", "user_id", name="uq_user_profile_role_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    role: Mapped[str] = mapped_column(String(20))
+    user_id: Mapped[int] = mapped_column(Integer)
+    phone: Mapped[str] = mapped_column(String(30), default="")
+    city: Mapped[str] = mapped_column(String(80), default="")
+    qualification: Mapped[str] = mapped_column(String(120), default="")
+    specialization: Mapped[str] = mapped_column(String(180), default="")
+    bio: Mapped[str] = mapped_column(Text, default="")
+    portfolio_url: Mapped[str] = mapped_column(String(300), default="")
+    profile_completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class HodSlotAllotment(Base):
+    """Time-slot subject & teacher allotments managed by HOD for each Year & Division."""
+
+    __tablename__ = "hod_slot_allotments"
+    __table_args__ = (
+        UniqueConstraint(
+            "college", "department", "year", "division", "day_of_week", "time_slot",
+            name="uq_hod_class_slot",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    hod_admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(60))
+    year: Mapped[str] = mapped_column(String(20))  # FE | SE | TE | BE
+    division: Mapped[str] = mapped_column(String(10))  # A | B | C | D
+    day_of_week: Mapped[str] = mapped_column(String(15))  # Monday .. Saturday
+    time_slot: Mapped[str] = mapped_column(String(25))  # e.g. 09:00-10:00
+    subject: Mapped[str] = mapped_column(String(100))
+    staff_admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    staff_name: Mapped[str] = mapped_column(String(100))
+    staff_email: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(20), default="Complete")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
 def get_db():
     db = SessionLocal()
     try:
