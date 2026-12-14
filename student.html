@@ -4,46 +4,106 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Student dashboard · ClassMitra</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#eef1f4;--card:#fff;--ink:#14212b;--muted:#5b6b78;--line:#d5dce2;--board:#1f4d4a;--deep:#163836;--chalk:#f2efe4;--mark:#e8a317;--alert:#c2412d;--ok:#2f7d4f;--r:14px}
+:root{--paper:#eef1f4;--card:#fff;--ink:#14212b;--muted:#5b6b78;--line:#d5dce2;--board:#1f4d4a;--deep:#163836;--chalk:#f2efe4;--mark:#e8a317;--alert:#c2412d;--ok:#2f7d4f;--r:14px;--font:"Inter",system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
-h1,h2,h3,.brand,.btn{font-family:"Bricolage Grotesque",sans-serif}
-h2{margin:0 0 4px;font-size:1.25rem}h3{margin:0;font-size:1.05rem}p{margin:0}
-.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.3rem;color:var(--ink);text-decoration:none;margin-right:auto}
-.hi{color:var(--muted)}.top a.out{color:var(--board);font-weight:600}
-main{max-width:1240px;margin:0 auto;padding:24px}
-.layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
-.col{display:grid;gap:20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;animation:rise .5s both}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.45 var(--font)}
+h1,h2,h3,.brand,.btn,button,input,select,textarea{font-family:var(--font)}
+h2{margin:0 0 4px;font-size:1.15rem;font-weight:700}h3{margin:0;font-size:1rem;font-weight:700}p{margin:0}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 22px;background:var(--card);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:1.22rem;color:var(--ink);text-decoration:none;margin-right:auto}
+.hi{color:var(--muted);font-size:.88rem;font-weight:600}.out-btn{border:1.5px solid #f0c2ba;background:#fff5f3;color:var(--alert);font-weight:700;font-size:.85rem;padding:7px 14px;border-radius:9px;cursor:pointer;transition:.15s}.out-btn:hover{background:var(--alert);color:#fff;border-color:var(--alert)}
+main{max-width:1440px;margin:0 auto;padding:12px 22px 24px}
+.stu-wire{display:grid;grid-template-columns:250px 1fr;gap:18px;align-items:stretch}
+@media(max-width:960px){.stu-wire{grid-template-columns:1fr}}
+.stu-left{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(20,33,43,.04)}
+.stu-left-top{display:grid;gap:12px}
+.stu-left-foot{background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:10px 12px;font-size:.78rem;color:var(--muted);display:grid;gap:4px}
+.stu-left-foot b{color:var(--board);font-size:.82rem}
+.stu-id-box{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding-bottom:12px;border-bottom:1px solid var(--line);cursor:pointer}
+.stu-id-circle{width:76px;height:76px;border-radius:50%;border:2.5px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;box-shadow:0 4px 12px rgba(20,33,43,.08)}
+.stu-id-circle img{width:100%;height:100%;object-fit:cover}
+.stu-id-init{font-weight:800;font-size:1.5rem;color:var(--board)}
+.stu-id-bar{width:100%;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:.81rem;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stu-id-bar.muted{font-weight:600;color:var(--muted);font-size:.75rem}
+.stu-nav-stack{display:grid;gap:8px}
+.stu-nav-btn{width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:11px 12px;font-weight:700;font-size:.9rem;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:9px;transition:.15s}
+.stu-nav-btn:hover{border-color:var(--board);background:var(--paper)}
+.stu-nav-btn.on{background:var(--board);border-color:var(--board);color:#fff;box-shadow:0 4px 12px rgba(31,77,74,.18)}
+.stu-stage{min-width:0;display:grid;gap:14px}
+.tt-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.tt-img-frame{position:relative;width:100%;max-width:980px;margin:0 auto;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 4px 14px rgba(20,33,43,.04)}
+.tt-img-frame img{display:block;width:100%;height:auto}
+.tt-hotspot{position:absolute;border:2px solid transparent;background:transparent;cursor:pointer;padding:0;transition:background .15s,border-color .15s}
+.tt-hotspot.filled:hover{background:rgba(232,163,23,.2);border-color:var(--mark);border-radius:6px}
+.tt-hotspot:not(.filled):hover{background:rgba(31,77,74,.08);border-color:rgba(31,77,74,.35);border-radius:6px}
+.tt-cell-btn{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}.tt-cell-btn:hover b{color:var(--board);text-decoration:underline}
+.subj-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1.5px solid var(--line)}
+.subj-title-banner{text-align:center;flex:1}.subj-title-banner h2{font-size:1.55rem;color:var(--board);margin:0}.subj-title-banner small{color:var(--muted);font-weight:600}
+.subj-3col{display:grid;grid-template-columns:210px 1fr 248px;gap:16px;align-items:stretch}
+@media(max-width:1100px){.subj-3col{grid-template-columns:1fr}}
+.subj-lbtn{width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;font-weight:700;font-size:.88rem;color:var(--ink);cursor:pointer;transition:.15s}
+.subj-lbtn:hover{border-color:var(--board);background:var(--paper)}.subj-lbtn.on{background:var(--board);border-color:var(--board);color:#fff}
+.syl-list{display:grid;gap:6px;margin-top:10px}
+.syl-unit{border:2px solid var(--line);border-radius:11px;padding:10px 11px;background:#fff;cursor:pointer;transition:.15s}
+.syl-unit.done{background:#dff3e6;border-color:#2f7d4f;color:#14492b;box-shadow:0 4px 12px rgba(47,125,79,.14)}
+.syl-unit-hd{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;font-size:.86rem}
+.syl-sub{margin-top:7px;padding-top:7px;border-top:1px dashed rgba(0,0,0,.15);font-size:.77rem;line-height:1.45}
+.syl-arrow{text-align:center;font-weight:800;font-size:1rem;color:var(--muted);line-height:1}.syl-arrow.done{color:var(--ok)}
+.act-box-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:12px;margin-top:12px}
+.act-box{border:1.5px solid var(--line);border-radius:12px;padding:13px;background:var(--paper);display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:124px;transition:.15s}
+.act-box:hover{border-color:var(--board);transform:translateY(-2px);background:#fff;box-shadow:0 6px 16px rgba(20,33,43,.07)}
+.act-box b{font-size:.9rem;color:var(--ink)}.act-box small{font-size:.77rem;color:var(--muted);line-height:1.35}
+.deploy-card{border:1.5px solid var(--line);border-radius:12px;padding:13px;background:#f8fbfa;margin-top:10px}
+.deploy-steps{display:flex;gap:6px;margin:10px 0 14px}.deploy-steps span{flex:1;height:6px;border-radius:6px;background:var(--ok)}
+.tt-mode-bar{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.col{display:grid;gap:16px;min-width:0}
+.full-span{grid-column:1 / -1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;animation:rise .4s both;box-shadow:0 4px 14px rgba(20,33,43,.04)}
 .col+.col .card:nth-child(2){animation-delay:.08s}
-.sub{color:var(--muted);font-size:.92rem;margin-bottom:14px}
+.sub{color:var(--muted);font-size:.87rem;margin-bottom:10px}
 .hubcard{background:var(--board);color:var(--chalk);border:0;position:relative;overflow:hidden}
-.hubcard h2{font-size:1.7rem;color:#fff}.hubcard p{color:#cfe0d9;max-width:460px}
-.hubcard .chips{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 20px}
-.hubcard .chips span{background:var(--deep);border-radius:99px;padding:5px 14px;font-size:.88rem}
-.btn{border:0;border-radius:10px;padding:11px 20px;font-weight:700;font-size:15px;cursor:pointer;background:var(--mark);color:var(--mark-ink,#2a1d00);transition:transform .15s,box-shadow .15s}
-.btn:hover{transform:translateY(-2px);box-shadow:0 8px 18px rgba(232,163,23,.35)}.btn:active{transform:scale(.97)}
-.btn.ghost{background:#fff;border:1.5px solid var(--line);color:var(--ink)}.btn.sm{padding:7px 14px;font-size:14px}
-.stu-meta{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}.stu-chip{background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:.82rem;font-weight:600;color:var(--ink)}
+.hubcard h2{font-size:1.45rem;color:#fff}.hubcard p{color:#cfe0d9;max-width:460px}
+.hubcard .chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 16px}
+.hubcard .chips span{background:var(--deep);border-radius:99px;padding:4px 12px;font-size:.84rem}
+.btn{border:0;border-radius:9px;padding:9px 17px;font-weight:700;font-size:14px;cursor:pointer;background:var(--mark);color:var(--mark-ink,#2a1d00);transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 14px rgba(232,163,23,.3)}.btn:active{transform:scale(.97)}
+.btn.ghost{background:#fff;border:1.5px solid var(--line);color:var(--ink)}.btn.sm{padding:6px 12px;font-size:13px}
+.stu-meta{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.stu-chip{background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:.8rem;font-weight:600;color:var(--ink)}
 .subform{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.subform input[type=file]{max-width:210px;font-size:.82rem}
-.trail-bar{max-width:1240px;margin:14px auto 0;padding:0 24px}.trail-inner{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:9px 14px;font-size:.9rem}
-.trail-step{border:0;background:var(--paper);color:var(--board);font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:.85rem}.trail-step:hover{background:#e4efed}.trail-step.cur{background:var(--board);color:#fff;cursor:default}.trail-sep{color:var(--muted);font-weight:700}
-.prof-wrap{width:100%}.dash-shell{max-width:1360px;margin:0 auto;padding:16px 24px 28px;display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}.dash-shell main{max-width:none;margin:0;padding:0}
-.prof-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px}
-.prof-left{display:flex;flex-direction:column;align-items:center;text-align:center;padding-bottom:12px;border-bottom:1px solid var(--line)}.prof-name-top{margin:0 0 8px;font:800 1.2rem "Bricolage Grotesque",sans-serif;color:var(--board)}
-.prof-img-box{width:118px;height:118px;border-radius:18px;border:3px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;margin-bottom:8px;box-shadow:0 8px 20px rgba(20,33,43,.1)}
-.prof-img-box img{width:100%;height:100%;object-fit:cover}.prof-init{font:800 2.2rem "Bricolage Grotesque",sans-serif;color:var(--board)}
-.prof-up{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:.78rem;font-weight:700;cursor:pointer}.prof-up input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.prof-info{width:100%}.prof-role{display:inline-block;background:var(--mark);color:var(--mark-ink,#2a1d00);font-size:.76rem;font-weight:800;padding:2px 10px;border-radius:99px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.03em}
-.prof-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}.prof-kv{background:var(--paper);border-radius:9px;padding:7px 11px;font-size:.84rem}.prof-kv small{display:block;color:var(--muted);font-size:.73rem}.prof-kv b{color:var(--ink);word-break:break-word}
-@media(max-width:960px){.dash-shell{grid-template-columns:1fr}.prof-card{position:static}.prof-grid{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+.trail-bar{max-width:1440px;margin:8px auto 0;padding:0 22px}.trail-inner{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:.82rem}
+.trail-step{border:0;background:var(--paper);color:var(--board);font-weight:700;padding:3px 9px;border-radius:7px;cursor:pointer;font-size:.8rem}.trail-step:hover{background:#e4efed}.trail-step.cur{background:var(--board);color:#fff;cursor:default}.trail-sep{color:var(--muted);font-weight:700}
+.prof-trigger{display:inline-flex;align-items:center;gap:10px;padding:5px 14px 5px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font-weight:700;font-size:.9rem;cursor:pointer;transition:.15s;text-align:left}
+.prof-trigger:hover{border-color:var(--board);background:#fff}
+.prof-mini-av{width:38px;height:38px;border-radius:9px;border:2px solid var(--mark);overflow:hidden;background:var(--board);color:#fff;display:grid;place-items:center;font-size:.88rem;font-weight:800;flex-shrink:0}
+.prof-mini-av img{width:100%;height:100%;object-fit:cover}
+.prof-trig-txt{display:flex;flex-direction:column;line-height:1.18}
+.prof-trig-txt strong{font-size:.88rem;color:var(--board)}
+.prof-trig-txt small{font-size:.73rem;font-weight:600;color:var(--muted)}
+.prof-left{display:flex;flex-direction:column;align-items:center;text-align:center;padding-bottom:14px;border-bottom:1px solid var(--line)}.prof-name-top{margin:0 0 8px;font-weight:800;font-size:1.22rem;color:var(--board)}
+.prof-img-box{width:120px;height:120px;border-radius:20px;border:3px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;margin-bottom:10px;box-shadow:0 8px 20px rgba(20,33,43,.1)}
+.prof-img-box img{width:100%;height:100%;object-fit:cover}.prof-init{font-weight:800;font-size:2.1rem;color:var(--board)}
+.prof-up{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:.8rem;font-weight:700;cursor:pointer}.prof-up input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.prof-info{width:100%;margin-top:12px}.prof-role{display:inline-block;background:var(--mark);color:var(--mark-ink,#2a1d00);font-size:.74rem;font-weight:800;padding:3px 11px;border-radius:99px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.03em}
+.prof-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px}.prof-kv{background:var(--paper);border-radius:9px;padding:8px 12px;font-size:.84rem}.prof-kv small{display:block;color:var(--muted);font-size:.72rem}.prof-kv b{color:var(--ink);word-break:break-word}
+@media(max-width:600px){.prof-grid{grid-template-columns:1fr}}
+.tt-days{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 10px}
+.tt-day-btn{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:6px 12px;font-weight:700;font-size:.8rem;cursor:pointer;color:var(--ink)}
+.tt-day-btn.on{background:var(--board);border-color:var(--board);color:#fff}
+.tt-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.tt-table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:620px}
+.tt-table th{background:var(--paper);color:var(--muted);font-weight:700;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+.tt-table td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tt-table tr:last-child td{border-bottom:0}
+.tt-table tr.brk{background:#fff8e6;font-weight:700;color:#7a5200}
+.tt-kind{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.74rem;font-weight:700;background:#e4efed;color:var(--board)}
+.tt-kind.prac{background:#e2ecff;color:#1b459c}.tt-kind.brk{background:#fdebc2;color:#7a5200}
 .att{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
 .ring{position:relative;width:110px;height:110px}.ring svg{transform:rotate(-90deg)}
 .ring circle{fill:none;stroke-width:10}.ring .bg{stroke:#e3e9e6}.ring .fg{stroke:var(--ok);stroke-linecap:round;stroke-dasharray:264;transition:stroke-dashoffset 1s}
-.ring b{position:absolute;inset:0;display:grid;place-items:center;font:800 1.5rem "Bricolage Grotesque"}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:1.45rem}
 .bars{display:grid;gap:8px}.bar{font-size:.85rem}.bar div{height:7px;background:#e3e9e6;border-radius:7px;margin-top:2px;overflow:hidden}.bar i{display:block;height:100%;background:var(--board);border-radius:7px;transition:width .8s}
 .mark{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
 select,input[type=text]{padding:9px 12px;border:1.5px solid var(--line);border-radius:9px;font:inherit;background:#fff;color:var(--ink);min-width:0}
@@ -62,7 +122,7 @@ details p{margin-top:8px;color:var(--muted)}
 .lbl{display:block;font-weight:600;margin:0 0 6px}.hubgrid select{width:100%}
 .purp{display:grid;gap:10px;margin-top:16px}
 .po{text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 14px;cursor:pointer;font:inherit;transition:.2s}
-.po b{display:block;font-family:"Bricolage Grotesque"}.po span{color:var(--muted);font-size:.86rem}
+.po b{display:block;font-weight:700}.po span{color:var(--muted);font-size:.86rem}
 .po:hover{border-color:var(--board)}.po.on{border-color:var(--board);background:#e2f3ea;box-shadow:0 0 0 3px var(--mark)}
 .item{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line);animation:rise .35s both}
 .item:last-child{border:0}.item small{display:block;color:var(--muted)}.item .go{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -83,6 +143,7 @@ details p{margin-top:8px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="static/theme.js"></script>
+<script src="static/timetable_board.js"></script>
 <script>
 (function(){try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');
 if(!u||!t||u.role!=='student'){location.replace('login.html');return}
@@ -92,14 +153,15 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 </head>
 <body>
 <header class="top">
+<button type="button" class="prof-trigger" id="openStuProfileBtn" aria-haspopup="dialog" aria-expanded="false"><span class="prof-mini-av" id="stuMiniAv">S</span><span class="prof-trig-txt"><strong>My Profile</strong><small id="stuMiniName">View Details</small></span></button>
 <a class="brand" href="student.html"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e8a317"/><path d="M26 13A10 10 0 1 0 26 27" fill="none" stroke="#1f4d4a" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="20" r="3.2" fill="#1f4d4a"/></svg>ClassMitra</a>
-<span class="hi" id="hi">Student Dashboard</span><a class="out" href="login.html">Log out</a>
+<span class="hi" id="hi">Student Dashboard</span>
+<button type="button" class="out-btn" id="logoutTriggerBtn">Log out</button>
 </header>
 <div class="trail-bar"><div class="trail-inner" id="navTrail" aria-label="Activity trail"></div></div>
-<div class="dash-shell">
-<aside class="prof-wrap" aria-label="Student Profile"><div class="prof-card" id="stuProfileCard">Loading your personal profile…</div></aside>
 <main id="app"></main>
-</div>
+<div class="tv" id="stuProfileModal" hidden><div class="tbox" style="max-width:720px;padding:28px" role="dialog" aria-modal="true" aria-label="My Student Profile"><button class="x" id="closeStuProf" aria-label="Close">&times;</button><div id="stuProfileCard">Loading your personal profile…</div></div></div>
+<div class="tv" id="logoutConfirmModal" hidden><div class="tbox" style="max-width:420px;text-align:center;padding:26px" role="dialog" aria-modal="true" aria-label="Confirm Log Out"><button class="x" id="cancelLogoutX" aria-label="Close">&times;</button><h2 style="margin-bottom:6px">Confirm Log Out</h2><p class="sub" style="margin-bottom:18px">Are you sure you want to log out of your Student Dashboard?</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn ghost" id="cancelLogoutBtn">Stay Logged In</button><button type="button" class="btn" id="confirmLogoutBtn" style="background:var(--alert);color:#fff">Yes, Log Out</button></div></div></div>
 <div class="tv" id="svv" hidden><div class="tbox" role="dialog" aria-modal="true" aria-label="Lecture Video Player"><button class="x" id="svclose" aria-label="Close">&times;</button><h3 id="svtitle" style="margin:0 0 10px">Lecture Video</h3><video id="svid" controls style="width:100%;border-radius:12px;background:#000"></video><div id="svQuizBox" style="margin-top:14px;padding:14px;border-radius:12px;background:var(--paper);border:1.5px solid var(--line)"></div></div></div>
 <div class="tv" id="stuEditModal" hidden><div class="tbox" style="max-width:520px" role="dialog" aria-modal="true" aria-label="Edit Student Profile"><button class="x" id="closeStuEdit" aria-label="Close">&times;</button><h2 style="margin-bottom:4px">Edit Student Profile</h2><p class="sub">Update your personal details displayed in your left profile sidebar.</p><div style="display:grid;gap:9px"><input id="spName" type="text" placeholder="Full Name"><input id="spPhone" type="text" placeholder="Phone / WhatsApp"><input id="spCity" type="text" placeholder="City"><input id="spQual" type="text" placeholder="Current Year (e.g. Second Year SE)"><input id="spSpec" type="text" placeholder="Interests / Skills"><input id="spPort" type="text" placeholder="Portfolio / LinkedIn link"><input id="spBio" type="text" placeholder="Short bio"><button type="button" class="btn" id="saveStuEditBtn">Save Profile</button></div></div></div>
 <div class="toast" id="toast" role="status"></div>
@@ -108,7 +170,16 @@ const $=s=>document.querySelector(s);
 const SUB=[1,2,3,4,5,6].map(n=>'Subject '+n);
 const NEWS=[['Exam','Exam schedule','The mid-semester exam schedule will be shared by your admin here.'],['Assignment','Assignment due soon','Submit your Subject 1 assignment via link or any file format from the Study Hub before the due date.'],['Lecture','Lecture time changed','The live lecture of Subject 3 has moved to the next slot.'],['Notice','College notice','Please check this section daily for notices from your college.']];
 const PUR=[{id:'ppt',n:'Lecture PPTs & Videos',d:'Published slides, videos & Smart Board packs'},{id:'asg',n:'Assignments',d:'Submit a link and/or any file format — routed to your subject teacher'},{id:'notes',n:'Notes',d:'Topic-wise notes for revision'},{id:'act',n:'Activities',d:'Submit activity link or any file format to your subject teacher'}];
-let sub=SUB[0],pur='ppt',stuData={lectures:[],assets:[]},stuMeta=null,stuProfile=null,stuNews=[],att=[],stuSubs=[],stuYear='FE',clickTrail=[];
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const STD_SLOTS=[
+  {time_slot:'07:00-09:00',display_time:'07:00 AM – 09:00 AM',slot_kind:'Practical',duration:'2 hr',is_break:false},
+  {time_slot:'09:00-10:00',display_time:'09:00 AM – 10:00 AM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
+  {time_slot:'10:00-11:00',display_time:'10:00 AM – 11:00 AM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
+  {time_slot:'11:00-11:30',display_time:'11:00 AM – 11:30 AM',slot_kind:'Break',duration:'30 min',is_break:true},
+  {time_slot:'11:30-12:30',display_time:'11:30 AM – 12:30 PM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
+  {time_slot:'12:30-13:30',display_time:'12:30 PM – 01:30 PM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
+];
+let sub=SUB[0],pur='ppt',stuData={lectures:[],assets:[]},stuMeta=null,stuProfile=null,stuNews=[],att=[],stuSubs=[],stuYear='FE',clickTrail=[],stuAllotSlots=[],ttDay='WEEK',stuView='timetable',ttMode='image',ttImgInfo=null,activeSubj=null,subjData=null,subjTab='prev',openSylUnit=1,ghReposCache=[];
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
 const tok=()=>encodeURIComponent(localStorage.getItem('cm_token')||'');
 const AH=()=>({Authorization:'Bearer '+(localStorage.getItem('cm_token')||'')});
@@ -125,20 +196,27 @@ function setTrail(steps){
   }).join('');
 }
 function renderStuProfile(){
-  const card=$('#stuProfileCard');if(!card)return;
   const p=stuProfile||stuMeta||{};
   const name=p.name||'Student';
   document.title=name+' Dashboard · ClassMitra';
   if($('#hi'))$('#hi').textContent=name+' Dashboard';
   const init=(name.split(/\s+/).map(x=>x[0]).slice(0,2).join('')||'S').toUpperCase();
   const imgHtml=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:`<span class="prof-init">${esc(init)}</span>`;
+  const mini=$('#stuMiniAv');
+  if(mini)mini.innerHTML=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:esc(init);
+  if($('#stuMiniName'))$('#stuMiniName').textContent=name;
+  const lc=$('#stuLeftCircle'),lb1=$('#stuLeftBar1'),lb2=$('#stuLeftBar2');
+  if(lc)lc.innerHTML=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:`<span class="stu-id-init">${esc(init)}</span>`;
+  if(lb1)lb1.textContent=name;
+  if(lb2)lb2.textContent=p.roll_number?`Roll ${p.roll_number} · ${p.department||'Class'} · Div ${p.division||'A'}`:(p.department||'Click to view Profile');
+  const card=$('#stuProfileCard');if(!card)return;
   card.innerHTML=`<div class="prof-left">
     <h2 class="prof-name-top">${esc(name)}</h2>
     <div class="prof-img-box">${imgHtml}</div>
     <label class="prof-up">📷 Upload Photo<input type="file" id="stuPhotoInput" accept="image/*" aria-label="Upload student profile photo"></label>
   </div>
   <div class="prof-info">
-    <span class="prof-role">Student Dashboard</span>
+    <span class="prof-role">Student Profile</span>
     <div class="prof-grid">
       <div class="prof-kv"><small>Full Name</small><b>${esc(name)}</b></div>
       <div class="prof-kv"><small>Roll Number</small><b>${esc(p.roll_number||'—')}</b></div>
@@ -150,9 +228,10 @@ function renderStuProfile(){
       ${p.city?`<div class="prof-kv"><small>City</small><b>${esc(p.city)}</b></div>`:''}
       ${p.qualification?`<div class="prof-kv"><small>Year</small><b>${esc(p.qualification)}</b></div>`:''}
       ${p.specialization?`<div class="prof-kv"><small>Skills / Interests</small><b>${esc(p.specialization)}</b></div>`:''}
+      ${p.portfolio_url?`<div class="prof-kv"><small>Portfolio</small><b>${esc(p.portfolio_url)}</b></div>`:''}
       ${p.bio?`<div class="prof-kv"><small>About</small><b>${esc(p.bio)}</b></div>`:''}
     </div>
-    <button type="button" class="btn ghost sm" id="openStuEdit" style="width:100%;margin-top:10px">✏️ Edit Profile Details</button>
+    <button type="button" class="btn ghost sm" id="openStuEdit" style="width:100%;margin-top:12px">✏️ Edit Profile Details</button>
   </div>`;
   setTrail(clickTrail);
 }
@@ -202,11 +281,76 @@ async function fetchStudentLectures(){try{const r=await fetch(API+'/api/lectures
 try{const u=JSON.parse(localStorage.getItem('cm_user')||'null');if(u&&u.name){stuProfile={name:u.name};renderStuProfile()}}catch(e){}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 const pct=()=>{const p=att.reduce((a,x)=>a+x.p,0),t=att.reduce((a,x)=>a+x.t,0);return t?Math.round(p*100/t):0};
+function renderStuTimetableGrid(){
+  const hb=$('#stuHodSlots');if(!hb)return;
+  const p=stuProfile||stuMeta||{};
+  const deptTxt=(p.department||'Class')+(p.division?' · Div '+p.division:'')+' · '+stuYear;
+  const tplKey=(ttImgInfo&&ttImgInfo.template_key)||'teal-morning';
+  const dynPng=window.ClassMitraTimetable?window.ClassMitraTimetable.renderCanvasPng({
+    slots:stuAllotSlots,
+    title:`CLASS TIMETABLE — ${deptTxt} (07:00 AM – 01:30 PM)`,
+    subtitle:`College: ${p.college||'ClassMitra'}  |  Live synced with HOD & Staff slot updates`,
+    templateKey:tplKey,
+    cellMode:'student',
+  }):'';
+  const hasCustomUpload=Boolean(ttImgInfo&&ttImgInfo.is_uploaded&&!ttImgInfo.is_template&&ttImgInfo.image_url);
+  const modeBar=`<div class="tt-head-row">
+    <div><h2 style="margin:0">Time Table <small style="font-weight:600;color:var(--muted);font-size:.86rem">(07:00 AM – 01:30 PM)</small></h2></div>
+    <div class="tt-mode-bar">
+      <button type="button" class="tt-day-btn ${ttMode==='image'?'on':''}" data-ttmode="image">🖼️ Live Image</button>
+      <button type="button" class="tt-day-btn ${ttMode==='table'?'on':''}" data-ttmode="table">📅 Table View</button>
+      ${hasCustomUpload?`<button type="button" class="tt-day-btn ${ttMode==='uploaded'?'on':''}" data-ttmode="uploaded">📷 Staff Image</button>`:''}
+      ${dynPng?`<a class="btn ghost sm" style="text-decoration:none" href="${dynPng}" download="ClassMitra-Timetable-${esc(stuYear)}.png">📥 PNG</a>`:''}
+      <label style="font-size:.82rem;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:5px">Year <select id="stuTtYear" style="padding:5px 9px;font-size:.82rem">${['FE','SE','TE','BE'].map(y=>`<option value="${y}" ${y===stuYear?'selected':''}>${y}</option>`).join('')}</select></label>
+    </div>
+  </div>`;
+
+  if(ttMode==='image'&&dynPng){
+    const hs=window.ClassMitraTimetable&&window.ClassMitraTimetable.renderHotspotsHtml?window.ClassMitraTimetable.renderHotspotsHtml(stuAllotSlots):'';
+    hb.innerHTML=modeBar+`<div class="tt-img-frame"><img src="${dynPng}" alt="Live Class Timetable 07:00 AM to 01:30 PM">${hs}</div>
+    <p class="sub" style="margin:8px 0 0;font-size:.82rem">Click any lecture box in the timetable above to open its Subject Screen (held lectures, green syllabus, boxy activities &amp; free deployer).</p>`;
+    return;
+  }
+  if(ttMode==='uploaded'&&hasCustomUpload){
+    const editsList=(stuAllotSlots||[]).length?(stuAllotSlots||[]).map(s=>`<div class="item"><div><button type="button" class="tt-cell-btn" data-opensubject="${esc(s.subject)}" data-openday="${esc(s.day_of_week)}" data-opentime="${esc(s.display_time||s.time_slot)}" data-openstaff="${esc(s.staff_name)}"><b>${esc(s.day_of_week)} · ${esc(s.display_time||s.time_slot)} — ${esc(s.subject)}</b></button><small>Teacher: ${esc(s.staff_name)}</small></div><span class="lec-pill">${esc(s.status)}</span></div>`).join(''):'<p class="sub">No slot overrides yet.</p>';
+    hb.innerHTML=modeBar+`<div class="tt-img-frame"><img src="${API}${esc(ttImgInfo.image_url)}" alt="Staff Uploaded Timetable"></div>
+    <div style="margin-top:16px"><h3>Live Edited Slots (Click any Subject to open)</h3>${editsList}</div>`;
+    return;
+  }
+
+  const dayBtns=`<div class="tt-days" style="align-items:center">
+    ${DAYS.map(d=>`<button type="button" class="tt-day-btn ${d===ttDay?'on':''}" data-ttday="${d}">${d}</button>`).join('')}
+    <button type="button" class="tt-day-btn ${ttDay==='WEEK'?'on':''}" data-ttday="WEEK">📅 Full Week (Mon–Sat)</button>
+  </div>`;
+  if(ttDay==='WEEK'){
+    const wRows=STD_SLOTS.map(s=>{
+      if(s.is_break)return `<tr class="brk"><td><b>${esc(s.display_time)}</b><br><small>☕ Break (${esc(s.duration)})</small></td>${DAYS.map(()=>'<td>☕ 30-Min Break</td>').join('')}</tr>`;
+      return `<tr><td><b>${esc(s.display_time)}</b><br><span class="tt-kind ${s.slot_kind==='Practical'?'prac':''}">${esc(s.slot_kind)} (${esc(s.duration)})</span></td>${DAYS.map(d=>{const h=(stuAllotSlots||[]).find(x=>x.day_of_week===d&&x.time_slot===s.time_slot);return h?`<td><button type="button" class="tt-cell-btn" data-opensubject="${esc(h.subject)}" data-openday="${esc(d)}" data-opentime="${esc(s.display_time)}" data-openstaff="${esc(h.staff_name)}"><b>${esc(h.subject)}</b><br><small style="color:var(--board)">${esc(h.staff_name)}</small></button></td>`:`<td><span style="color:var(--muted)">—</span></td>`}).join('')}</tr>`;
+    }).join('');
+    hb.innerHTML=modeBar+dayBtns+`<div class="tt-table-wrap"><table class="tt-table"><thead><tr><th>Time (07:00 AM Onwards)</th>${DAYS.map(d=>`<th>${d.slice(0,3)}</th>`).join('')}</tr></thead><tbody>${wRows}</tbody></table></div>`;
+    return;
+  }
+  const rows=STD_SLOTS.map(s=>{
+    if(s.is_break){
+      return `<tr class="brk"><td><b>${esc(s.display_time)}</b></td><td><span class="tt-kind brk">☕ Break (${esc(s.duration)})</span></td><td colspan="3">Recess / 30-Minute Break</td></tr>`;
+    }
+    const hit=(stuAllotSlots||[]).find(x=>x.day_of_week===ttDay&&x.time_slot===s.time_slot);
+    return `<tr>
+      <td><b>${esc(s.display_time)}</b></td>
+      <td><span class="tt-kind ${s.slot_kind==='Practical'?'prac':''}">${esc(s.slot_kind)} (${esc(s.duration)})</span></td>
+      <td>${hit?`<button type="button" class="tt-cell-btn" data-opensubject="${esc(hit.subject)}" data-openday="${esc(ttDay)}" data-opentime="${esc(s.display_time)}" data-openstaff="${esc(hit.staff_name)}"><b>${esc(hit.subject)}</b></button>`:'Not allotted yet'}</td>
+      <td>${hit?esc(hit.staff_name):'<span style="color:var(--muted)">—</span>'}</td>
+      <td><span class="lec-pill">${hit?esc(hit.status):'Pending'}</span></td>
+    </tr>`;
+  }).join('');
+  hb.innerHTML=modeBar+dayBtns+`<div class="tt-table-wrap"><table class="tt-table"><thead><tr><th>Time (07:00 AM Onwards)</th><th>Type &amp; Duration</th><th>Subject</th><th>Teacher</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
 async function fetchStuTablesAndSlots(){
   try{
-    const [tr,sr]=await Promise.all([
+    const [tr,sr,ir]=await Promise.all([
       fetch(API+'/api/manage/student/my-tables',{headers:AH()}),
       fetch(API+'/api/manage/student/timetable-slots?year='+encodeURIComponent(stuYear),{headers:AH()}),
+      fetch(API+'/api/manage/timetable/image?year='+encodeURIComponent(stuYear),{headers:AH()}),
     ]);
     const tb=$('#stuTablesBody');
     if(tb&&tr.ok){
@@ -215,47 +359,190 @@ async function fetchStuTablesAndSlots(){
       const vp=(td.video_performance||[]).slice(0,6).map(v=>`<div class="item"><div><b>${esc(v.lecture_title)} (Q${v.question_index})</b><span class="lec-pill">${v.is_correct?'Correct ✓':'Reviewed'}</span><small>${esc(v.subject)} · Watch: ${esc(v.watch_display)} · Answer: ${esc(v.selected_option)} · ${esc(v.watched_date)} ${esc(v.watched_time)}</small></div></div>`).join('')||'<p class="sub">Watch a video &amp; answer its check question to record performance.</p>';
       tb.innerHTML=`<div class="stu-meta"><span class="stu-chip">Submissions: ${st.total_submissions||0}</span><span class="stu-chip">Video Questions: ${st.questions_answered||0}</span><span class="stu-chip">Accuracy: ${st.accuracy_pct||0}%</span></div><small style="color:var(--muted)">MySQL Tables: ${(td.tables||[]).map(t=>`<code>${esc(t.table_name)}</code>`).join(' · ')}</small><h3 style="margin:10px 0 4px;font-size:.94rem">Year Submissions Table</h3>${yr}<h3 style="margin:12px 0 4px;font-size:.94rem">Video &amp; Quiz Performance Table</h3>${vp}`;
     }
-    const hb=$('#stuHodSlots');
-    if(hb&&sr.ok){
-      const sl=await sr.json();
-      hb.innerHTML=sl.length?sl.map(s=>`<div class="item"><div><b>${esc(s.subject)}</b><span class="lec-pill">${esc(s.status)}</span><small>${esc(s.day_of_week)} · ${esc(s.time_slot)} · Teacher: <b>${esc(s.staff_name)}</b></small></div></div>`).join(''):'<p class="sub">No HOD slots allotted for your division yet.</p>';
-    }
+    if(ir.ok){ttImgInfo=await ir.json();if(ttImgInfo&&ttImgInfo.is_uploaded&&!ttImgInfo.is_template&&ttMode==='image')ttMode='uploaded';}
+    if(sr.ok){stuAllotSlots=await sr.json()||[];renderStuTimetableGrid()}
   }catch(e){}
+}
+async function openSubjectScreen(subjName,dayName,timeTxt,staffTxt,keepTab){
+  if(!subjName){toast('Pick an allotted subject box on the timetable first.');return}
+  activeSubj={subject:subjName,day:dayName||'',time:timeTxt||'',staff:staffTxt||''};
+  stuView='subject';subjTab=keepTab||'prev';
+  setTrail([{label:'Time Table',act:'dash'},{label:subjName}]);
+  renderStuStage();
+  try{
+    const r=await fetch(`${API}/api/manage/subject/overview?subject=${encodeURIComponent(subjName)}&year=${encodeURIComponent(stuYear)}`,{headers:AH()});
+    if(r.ok){subjData=await r.json();renderSubjectWorkspace()}
+  }catch(e){toast('Could not load subject details.')}
+}
+function renderSubjectWorkspace(){
+  const st=$('#stuStage');if(!st||stuView!=='subject')return;
+  const s=activeSubj||{subject:'Subject'},d=subjData;
+  if(!d){st.innerHTML=`<section class="card"><button type="button" class="btn ghost sm" id="backToTtBtn">&larr; Back to Timetable</button><h2 style="margin-top:12px">${esc(s.subject)}</h2><p class="sub">Loading subject workspace…</p></section>`;return}
+  const sylHtml=(d.syllabus_units||[]).map((u,idx)=>`${idx?`<div class="syl-arrow ${u.is_completed?'done':''}">&darr;</div>`:''}<div class="syl-unit ${u.is_completed?'done':''}" data-sylunit="${u.unit_number}">
+    <div class="syl-unit-hd"><span>Unit ${u.unit_number} ${u.is_completed?'✓':''}</span><span class="lec-pill">${u.is_completed?'Done':'Pending'}</span></div>
+    <div style="font-size:.82rem;margin-top:3px;font-weight:600">${esc(u.unit_title)}</div>
+    ${openSylUnit===u.unit_number?`<div class="syl-sub"><b>Subtopics:</b><br>${(u.subtopics||[]).map(x=>'• '+esc(x)).join('<br>')}</div>`:`<div style="font-size:.74rem;color:var(--muted);margin-top:4px">Click to view all subtopics</div>`}
+  </div>`).join('');
+
+  const logsHtml=(d.lecture_logs||[]).length?(d.lecture_logs||[]).map(l=>`<tr><td><b>${esc(l.lecture_date)}</b> · ${esc(l.day_of_week)}</td><td>${esc(l.time_slot)}</td><td>${esc(l.topic_taught||'Covered lecture')}</td><td><span class="lec-pill">👥 ${l.present_count}/${l.total_students} Present</span></td></tr>`).join(''):'<tr><td colspan="4">No held lectures logged for this subject yet.</td></tr>';
+
+  let tabBody='';
+  const tTok=tok();
+  if(subjTab==='prev'){
+    const lecs=d.previous_lectures||[];
+    tabBody=`<h3>Previous Lectures</h3><p class="sub">Recorded videos &amp; slide decks for ${esc(d.subject)}.</p>`+(lecs.length?lecs.map(l=>`<div class="item"><div><b>${esc(l.title)}</b> <span class="lec-pill">${esc(l.source_kind)}</span><small>${esc(l.subject)} · ${l.published_at?new Date(l.published_at).toLocaleDateString('en-IN'):''}</small></div></div>`).join(''):'<div class="empty"><b>No recorded lectures uploaded yet</b><span>Lectures published from Lecture Studio or Smart Board appear here automatically.</span></div>');
+  }else if(subjTab==='notes'){
+    const nts=d.extra_notes||[];
+    tabBody=`<h3>Extra Point Notes</h3><p class="sub">Important key notes, formulas &amp; uploaded lesson files for ${esc(d.subject)}.</p>`+(nts.length?nts.map(n=>`<div class="item"><div><b>${esc(n.title)}</b> <span class="lec-pill">${esc(n.kind)}</span><small>${esc(n.detail||'')} · By ${esc(n.author)} ${n.date?'· '+esc(n.date):''}</small></div></div>`).join(''):'<div class="empty"><b>No extra point notes yet</b><span>Notes shared by your teacher appear here.</span></div>');
+  }else if(subjTab==='asg'){
+    const asgs=d.assignments||[];
+    tabBody=`<h3>Assignments (${esc(d.subject)})</h3><p class="sub">Submit an assignment file (any format) or link and inspect submitted assignments.</p>
+    <div style="display:grid;gap:8px;padding:12px;background:var(--paper);border-radius:12px;margin-bottom:12px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="subAsgTitle" type="text" placeholder="Assignment Title (e.g. Unit 1 Problem Set)" style="flex:1;min-width:180px"><input id="subAsgLink" type="text" placeholder="Drive / GitHub Link (optional)" style="flex:1;min-width:180px"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><input id="subAsgFile" type="file"><button type="button" class="btn sm" id="subAsgSubmitBtn">Submit Assignment</button></div>
+    </div>`+(asgs.length?asgs.map(a=>`<div class="item"><div><b>${esc(a.item_title)}</b> <span class="lec-pill">${a.is_late_submission?'Late':'Submitted'}</span><small>${esc(a.student_name)} · Roll ${esc(a.roll_number)}</small></div><div class="go">${a.link_url?`<a class="btn ghost sm" style="text-decoration:none" href="${esc(a.link_url)}" target="_blank" rel="noopener">🔗 Link</a>`:''}${a.file_name?`<a class="btn ghost sm" style="text-decoration:none" href="${API}/api/manage/submissions/${a.id}/download?token=${tTok}" download="${esc(a.file_name)}">📥 ${esc(a.file_name)}</a>`:''}</div></div>`).join(''):'<p class="sub">No assignments submitted for this subject yet.</p>');
+  }else if(subjTab==='act'){
+    const acts=d.activities||[];
+    tabBody=`<h3>Student Activities (Box Grid)</h3><p class="sub">Upload any activity work and view all submitted activities in boxy cards below.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px;background:var(--paper);border-radius:12px">
+      <input id="subActTitle" type="text" placeholder="Activity Title (e.g. Flowchart Model / Poster)" style="flex:1;min-width:170px">
+      <input id="subActLink" type="text" placeholder="Optional link" style="flex:1;min-width:140px">
+      <input id="subActFile" type="file" style="max-width:210px">
+      <button type="button" class="btn sm" id="subActSubmitBtn">Upload Activity</button>
+    </div>
+    <div class="act-box-grid">${acts.length?acts.map((a,i)=>`<div class="act-box"><div><span class="lec-pill" style="margin:0 0 6px">Activity #${i+1}</span><br><b>${esc(a.item_title)}</b><br><small>${esc(a.student_name)} · Roll ${esc(a.roll_number)}</small></div><div style="display:flex;gap:6px;flex-wrap:wrap">${a.link_url?`<a class="btn ghost sm" style="text-decoration:none" href="${esc(a.link_url)}" target="_blank" rel="noopener">🔗 Open</a>`:''}${a.file_name?`<a class="btn sm" style="text-decoration:none" href="${API}/api/manage/submissions/${a.id}/download?token=${tTok}" download="${esc(a.file_name)}">📥 ${esc(a.file_name)}</a>`:''}</div></div>`).join(''):'<div class="act-box"><b>No activities uploaded yet</b><small>Upload your first activity above and it appears here as a card!</small></div>'}</div>`;
+  }else if(subjTab==='proj'){
+    const projs=d.projects||[];
+    tabBody=`<h3>🚀 Free Project Deployer (GitHub + Code Upload)</h3>
+    <p class="sub">Deploy your project for free just like Streamlit Community Cloud — connect a GitHub repository (or upload code ZIP/HTML/Python) and get a live deployed app link.</p>
+    <div class="deploy-card">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+        <input id="ghUserIn" type="text" placeholder="GitHub Username (e.g. Ankita2005899)" style="flex:1;min-width:190px">
+        <button type="button" class="btn ghost sm" id="fetchGhReposBtn">🔍 Select GitHub Repo</button>
+        <select id="ghRepoPick" hidden style="flex:1;min-width:200px"></select>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px">
+        <input id="projTitle" type="text" placeholder="Project Title *">
+        <input id="projGhUrl" type="text" placeholder="GitHub Repo URL (https://github.com/user/repo)">
+        <select id="projFw"><option value="Static Web (HTML/CSS/JS)">Static Web (HTML/CSS/JS)</option><option value="Streamlit App">Streamlit App (Python)</option><option value="Python / FastAPI">Python / Flask / FastAPI</option><option value="React / JS">React / Node Web</option></select>
+        <input id="projBranch" type="text" value="main" placeholder="Branch (e.g. main)">
+        <input id="projEntry" type="text" value="index.html" placeholder="Main File (index.html or app.py)">
+        <input id="projCodeFile" type="file" title="Upload Project Code (.zip, .html, .py)">
+      </div>
+      <input id="projDesc" type="text" placeholder="Short description of what your project does" style="width:100%;margin-top:9px">
+      <div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn" id="deployProjBtn">🚀 Deploy Free Now</button>
+        <small style="color:var(--muted)">Upload HTML/ZIP for instant live preview, or link GitHub for Streamlit Cloud / GitHub Pages free deployment.</small>
+      </div>
+    </div>
+    <h3 style="margin-top:16px">Deployed Projects (${projs.length})</h3>
+    <div class="act-box-grid">${projs.length?projs.map(pr=>`<div class="act-box" style="min-height:170px"><div><span class="lec-pill" style="margin:0 0 6px;background:#dff3e6;color:#14492b">🟢 ${esc(pr.deploy_status)}</span><br><b>${esc(pr.project_title)}</b><br><small>${esc(pr.framework)} · By ${esc(pr.owner_name)}</small>${pr.description?`<br><small>${esc(pr.description)}</small>`:''}</div><div class="deploy-steps"><span></span><span></span><span></span><span></span></div><div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn sm" style="text-decoration:none" href="${API}${esc(pr.live_url)}" target="_blank" rel="noopener">🌐 Live Preview</a>${pr.cloud_deploy_url?`<a class="btn ghost sm" style="text-decoration:none" href="${esc(pr.cloud_deploy_url)}" target="_blank" rel="noopener">☁️ Cloud Deploy</a>`:''}${pr.github_repo_url?`<a class="btn ghost sm" style="text-decoration:none" href="${esc(pr.github_repo_url)}" target="_blank" rel="noopener">GitHub</a>`:''}</div></div>`).join(''):'<div class="act-box"><b>No projects deployed yet</b><small>Enter your GitHub repo or upload project code above to deploy for free!</small></div>'}</div>`;
+  }
+
+  st.innerHTML=`<section class="card">
+    <div class="subj-top">
+      <button type="button" class="btn ghost sm" id="backToTtBtn">&larr; Back to Timetable</button>
+      <div class="subj-title-banner"><h2>${esc(d.subject)}</h2><small>${esc(d.department)} · ${esc(d.year)} · Div ${esc(d.division)} · Teacher: <b>${esc(d.teacher_name)}</b></small></div>
+      <span class="lec-pill">${d.completed_units_count}/${d.total_units_count} Units Complete</span>
+    </div>
+    <div class="subj-3col">
+      <aside style="display:grid;gap:9px" aria-label="Subject Sections">
+        <button type="button" class="subj-lbtn ${subjTab==='prev'?'on':''}" data-subjtab="prev">🎬 Previous lecture</button>
+        <button type="button" class="subj-lbtn ${subjTab==='notes'?'on':''}" data-subjtab="notes">📝 Extra point Notes</button>
+        <button type="button" class="subj-lbtn ${subjTab==='asg'?'on':''}" data-subjtab="asg">📄 Assignment</button>
+        <button type="button" class="subj-lbtn ${subjTab==='act'?'on':''}" data-subjtab="act">🧩 Activity</button>
+        <button type="button" class="subj-lbtn ${subjTab==='proj'?'on':''}" data-subjtab="proj">🚀 Project (Free Deployer)</button>
+      </aside>
+      <div style="min-width:0;display:grid;gap:16px">
+        <div style="border:1.5px solid var(--line);border-radius:13px;padding:14px;background:var(--paper)">
+          <h3 style="margin-bottom:4px">Lectures Held History (Day, Timing &amp; Students Present)</h3>
+          <p class="sub" style="margin-bottom:8px">Previous days this subject lecture was conducted and attendance count.</p>
+          <div class="tt-table-wrap"><table class="tt-table" style="min-width:460px"><thead><tr><th>Date &amp; Day</th><th>Timing</th><th>Topic</th><th>Present Students</th></tr></thead><tbody>${logsHtml}</tbody></table></div>
+        </div>
+        <div style="border:1.5px solid var(--line);border-radius:13px;padding:16px;background:#fff">${tabBody}</div>
+      </div>
+      <aside style="border:1.5px solid var(--line);border-radius:14px;padding:14px;background:var(--paper)" aria-label="Syllabus Progress">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h3>📚 Syllabus</h3><span class="lec-pill">${d.progress_pct}%</span></div>
+        <p class="sub" style="margin:4px 0 8px;font-size:.78rem">Completed units highlight green automatically from Unit 1 onward.</p>
+        <div class="syl-list">${sylHtml}</div>
+      </aside>
+    </div>
+  </section>`;
+}
+function renderStuStage(){
+  const st=$('#stuStage');if(!st)return;
+  document.querySelectorAll('[data-stuview]').forEach(b=>b.classList.toggle('on',b.dataset.stuview===stuView));
+  if(stuView==='subject'){renderSubjectWorkspace();return}
+  if(stuView==='timetable'){
+    st.innerHTML=`<section class="card"><div id="stuHodSlots">Loading schedule…</div><div id="ttWrap" style="margin-top:8px"><div class="row" id="ttUpHead" hidden><div><h3>Browser Timetable Image</h3></div><select id="ttsel" aria-label="Division"></select></div><div id="tt"></div></div></section>`;
+    renderStuTimetableGrid();timetable();
+    return;
+  }
+  if(stuView==='attendance'){
+    st.innerHTML=`<section class="card"><h2>Attendance (View Only)</h2><p class="sub">Your attendance across subjects. Only your admin or subject teacher can update attendance.</p>
+    <div class="stu-meta" id="stuMeta"></div>
+    <div class="att"><div class="ring"><svg width="110" height="110" viewBox="0 0 110 110"><circle class="bg" cx="55" cy="55" r="42"/><circle class="fg" id="fg" cx="55" cy="55" r="42" style="stroke-dashoffset:264"/></svg><b id="pc">0%</b></div>
+    <div class="bars" id="bars"></div></div>
+    <p class="sub" style="margin:12px 0 0">Attendance counts and increases are managed strictly from the Admin Panel.</p></section>`;
+    drawAtt();
+    return;
+  }
+  if(stuView==='submission'){
+    st.innerHTML=`<section class="card hubcard"><h2>Submission · Lectures &amp; Study Hub</h2><p>Submit Assignments &amp; Activities in any format (or paste a link), and download Lecture PPTs &amp; Smart Board notes.</p>
+    <div class="chips"><span>Assignments</span><span>Activities</span><span>Lecture PPTs</span><span>Notes</span></div>
+    <button class="btn" id="open">Open Full Submission &amp; Study Hub</button></section>
+    <section class="card"><h2>My Yearly Submissions &amp; Video Performance</h2><p class="sub">Live records from your 2 personal student database tables.</p><div id="stuTablesBody">Loading your tables…</div></section>`;
+    $('#open').onclick=()=>{setTrail([{label:'Submission · Study Hub',act:'hub'},{label:sub,act:'hub'},{label:PUR.find(p=>p.id===pur).n}]);hub()};
+    fetchStuTablesAndSlots();
+    return;
+  }
+  st.innerHTML=`<section class="card"><h2>Extra Lecture · Published Lectures &amp; Videos</h2><p class="sub">Recorded AI teacher videos, Smart TV Board sessions &amp; extra lectures published by your teachers.</p><div id="stuDashLecs">Loading published lectures…</div></section>
+  <div class="layout">
+    <section class="card"><h2>Tell your teacher</h2><p class="sub">Pick the subject of the lecture that is going on and tell your teacher how it is going.</p>
+    <select id="fsub" aria-label="Subject in lecture">${SUB.map(s=>`<option>${s}</option>`).join('')}</select>
+    <div class="fbx">${['Enough for today','Explain once more','Go slower','I have a doubt'].map((m,i)=>`<button class="btn ${i?'ghost':''}" data-f="${m}">${m}</button>`).join('')}</div></section>
+    <section class="card"><h2>Announcements &amp; Campus News</h2><p class="sub">Official news and updates posted by your college teachers and admin.</p><div id="stuNewsList">Loading announcements…</div></section>
+  </div>`;
+  renderLecSections();renderStuNews();
 }
 function dash(){
 setTrail([]);
-$('#app').innerHTML=`<div class="layout">
-<div class="col">
-<section class="card"><h2>Attendance (View Only)</h2><p class="sub">Your attendance across subjects. Only your admin or subject teacher can update attendance.</p>
-<div class="stu-meta" id="stuMeta"></div>
-<div class="att"><div class="ring"><svg width="110" height="110" viewBox="0 0 110 110"><circle class="bg" cx="55" cy="55" r="42"/><circle class="fg" id="fg" cx="55" cy="55" r="42" style="stroke-dashoffset:264"/></svg><b id="pc">0%</b></div>
-<div class="bars" id="bars"></div></div>
-<p class="sub" style="margin:12px 0 0">Attendance counts and increases are managed strictly from the Admin Panel.</p></section>
-<section class="card"><h2>Tell your teacher</h2><p class="sub">Pick the subject of the lecture that is going on and tell your teacher how it is going. The admin panel shows it at once.</p>
-<select id="fsub" aria-label="Subject in lecture">${SUB.map(s=>`<option>${s}</option>`).join('')}</select>
-<div class="fbx">${['Enough for today','Explain once more','Go slower','I have a doubt'].map((m,i)=>`<button class="btn ${i?'ghost':''}" data-f="${m}">${m}</button>`).join('')}</div></section>
-<section class="card"><h2>Announcements &amp; Campus News</h2><p class="sub">Official news and updates posted by your college teachers and admin.</p>
-<div id="stuNewsList">Loading announcements…</div></section>
-</div>
-<div class="col">
-<section class="card hubcard"><h2>Lectures &amp; Study Hub</h2><p>Watch published Teacher Videos, view Lecture PPTs &amp; Smart Board notes, and submit Assignments &amp; Activities in any format.</p>
-<div class="chips"><span>Published Lectures</span><span>Lecture Videos</span><span>Lecture PPTs</span><span>Assignments &amp; Activities</span></div>
-<button class="btn" id="open">Open Lecture Hub</button></section>
-<section class="card"><h2>Latest Published Lectures</h2><p class="sub">Published directly by your teacher from Lecture Studio &amp; Smart TV Board.</p><div id="stuDashLecs">Loading published lectures…</div></section>
-<section class="card"><h2>My Yearly Submissions &amp; Video Performance</h2><p class="sub">Live records from your 2 personal student database tables.</p><div id="stuTablesBody">Loading your tables…</div></section>
-<section class="card"><h2>Class Timetable Slots (HOD Allotment)</h2><p class="sub">Subject &amp; teacher assigned per period by your Head of Department.</p><div id="stuHodSlots">Loading schedule…</div><hr style="border:0;border-top:1px solid var(--line);margin:14px 0"><div class="row"><div><h3>Uploaded Timetable</h3></div><select id="ttsel" aria-label="Division"></select></div><div id="tt"></div></section>
-</div></div>`;
-drawAtt();renderStuNews();$('#open').onclick=()=>{setTrail([{label:'Lectures & Study Hub',act:'hub'},{label:sub,act:'hub'},{label:PUR.find(p=>p.id===pur).n}]);hub()};timetable();fetchStudentLectures();fetchStudentOverview();fetchProfileAndNews();fetchStuTablesAndSlots();
+$('#app').innerHTML=`<div class="stu-wire">
+  <aside class="stu-left" aria-label="Student Navigation">
+    <div class="stu-left-top">
+      <div class="stu-id-box" id="stuLeftProfTrigger" role="button" tabindex="0" title="Click to open full Student Profile">
+        <div class="stu-id-circle" id="stuLeftCircle"><span class="stu-id-init">S</span></div>
+        <div class="stu-id-bar" id="stuLeftBar1">Student</div>
+        <div class="stu-id-bar muted" id="stuLeftBar2">Click to view Profile</div>
+      </div>
+      <nav class="stu-nav-stack" aria-label="Dashboard sections">
+        <button type="button" class="stu-nav-btn on" data-stuview="timetable">📅 Time Table</button>
+        <button type="button" class="stu-nav-btn" data-stuview="attendance">📊 Attendance</button>
+        <button type="button" class="stu-nav-btn" data-stuview="submission">📤 Submission</button>
+        <button type="button" class="stu-nav-btn" data-stuview="extra">🎬 Extra lecture</button>
+      </nav>
+    </div>
+    <div class="stu-left-foot" id="stuLeftFoot">
+      <b>Morning Shift · 07:00 AM – 01:30 PM</b>
+      <span id="stuFootAtt">Overall Attendance: 0%</span>
+      <span>Click any subject cell to open syllabus, notes &amp; project deployer.</span>
+    </div>
+  </aside>
+  <section class="stu-stage" id="stuStage"></section>
+</div>`;
+renderStuProfile();renderStuStage();fetchStudentLectures();fetchStudentOverview();fetchProfileAndNews();fetchStuTablesAndSlots();
 }
 function drawAtt(){
 const mBox=$('#stuMeta');
 if(mBox&&stuMeta){mBox.innerHTML=`<span class="stu-chip">${esc(stuMeta.name)}</span><span class="stu-chip">Roll ${esc(stuMeta.roll_number)}</span><span class="stu-chip">${esc(stuMeta.department)} · Div ${esc(stuMeta.division)}</span><span class="stu-chip">${esc(stuMeta.college)}</span>`}
 const p=pct();
+if($('#stuFootAtt'))$('#stuFootAtt').textContent=`Overall Attendance: ${p}% · ${stuYear}`;
 const bars=$('#bars');
 if(bars){bars.innerHTML=att.length?att.map(a=>`<div class="bar">${esc(a.s)}: ${a.p}/${a.t} (${a.t?Math.round(a.p*100/a.t):0}%)<div><i style="width:${a.t?Math.round(a.p*100/a.t):0}%"></i></div></div>`).join(''):'<p class="sub" style="margin:0">No attendance recorded by your admin yet.</p>'}
 requestAnimationFrame(()=>{if($('#fg'))$('#fg').style.strokeDashoffset=264*(1-p/100);if($('#pc'))$('#pc').textContent=p+'%'})}
-function timetable(){const keys=Object.keys(localStorage).filter(k=>k.startsWith('cm_timetable_')),sel=$('#ttsel'),box=$('#tt');
-if(!keys.length){sel.hidden=true;box.innerHTML='<div class="empty"><b>No timetable yet</b><span>Your admin has not uploaded the timetable.</span></div>';return}
+function timetable(){const keys=Object.keys(localStorage).filter(k=>k.startsWith('cm_timetable_')),sel=$('#ttsel'),hd=$('#ttUpHead'),box=$('#tt');
+if(!keys.length){if(hd)hd.hidden=true;if(sel)sel.hidden=true;if(box)box.innerHTML='';return}
+if(hd)hd.hidden=false;if(sel)sel.hidden=false;
 sel.innerHTML=keys.map(k=>`<option value="${k}">${k.replace('cm_timetable_','').toUpperCase().replace(/-/g,' / ')}</option>`).join('');
 const show=async()=>{let t;try{t=JSON.parse(localStorage.getItem(sel.value))}catch(e){}if(!t)return;const u=URL.createObjectURL(await (await fetch(t.data)).blob());
 box.innerHTML=`<div class="ttbox">${t.type==='application/pdf'?`<embed src="${u}" type="application/pdf">`:`<img src="${u}" alt="Timetable">`}</div><p class="sub" style="margin-top:8px"><a href="${u}" target="_blank" rel="noopener">Open full size</a></p>`};
@@ -329,13 +616,56 @@ function openVideoPlayer(assetId,ttl){
   }
   $('#svv').hidden=false;v.play().catch(()=>{});
 }
-document.addEventListener('change',e=>{if(e.target&&e.target.id==='stuPhotoInput'){uploadStuPhoto(e.target.files[0]);e.target.value=''}});
+document.addEventListener('change',e=>{
+  if(e.target&&e.target.id==='stuPhotoInput'){uploadStuPhoto(e.target.files[0]);e.target.value=''}
+  if(e.target&&e.target.id==='stuTtYear'){stuYear=e.target.value;fetchStuTablesAndSlots()}
+  if(e.target&&e.target.id==='ghRepoPick'){const idx=+e.target.value,r=ghReposCache[idx];if(r){$('#projTitle').value=r.name;$('#projGhUrl').value=r.html_url;$('#projBranch').value=r.default_branch||'main';$('#projDesc').value=r.description||'';if(/python/i.test(r.language||'')){$('#projFw').value='Streamlit App';$('#projEntry').value='app.py'}else{$('#projFw').value='Static Web (HTML/CSS/JS)';$('#projEntry').value='index.html'}}}
+});
 document.addEventListener('click',e=>{
 const tr=e.target.closest('[data-trail]');if(tr){if(tr.dataset.trail==='dash')dash();else if(tr.dataset.trail==='hub')hub();return}
+if(e.target.closest('#logoutTriggerBtn')){$('#logoutConfirmModal').hidden=false;return}
+if(e.target.closest('#cancelLogoutBtn')||e.target.closest('#cancelLogoutX')||e.target.id==='logoutConfirmModal'){$('#logoutConfirmModal').hidden=true;return}
+if(e.target.closest('#confirmLogoutBtn')){localStorage.removeItem('cm_token');localStorage.removeItem('cm_user');location.href='login.html';return}
+if(e.target.closest('#openStuProfileBtn')||e.target.closest('#stuLeftProfTrigger')){$('#stuProfileModal').hidden=false;$('#openStuProfileBtn').setAttribute('aria-expanded','true');return}
+const op=e.target.closest('[data-opensubject]');if(op){openSubjectScreen(op.dataset.opensubject,op.dataset.openday,op.dataset.opentime,op.dataset.openstaff);return}
+if(e.target.closest('#backToTtBtn')){stuView='timetable';setTrail([]);renderStuStage();return}
+const stb=e.target.closest('[data-subjtab]');if(stb){subjTab=stb.dataset.subjtab;renderSubjectWorkspace();return}
+const syu=e.target.closest('[data-sylunit]');if(syu){const u=+syu.dataset.sylunit;openSylUnit=(openSylUnit===u)?0:u;renderSubjectWorkspace();return}
+if(e.target.id==='fetchGhReposBtn'){
+  const uname=($('#ghUserIn')&&$('#ghUserIn').value||'').trim();if(!uname){toast('Enter a GitHub username first.');return}
+  fetch(API+'/api/manage/github/repos?username='+encodeURIComponent(uname)).then(r=>r.json()).then(repos=>{
+    ghReposCache=repos||[];const sel=$('#ghRepoPick');
+    if(!ghReposCache.length){toast('No public GitHub repos found for '+uname);return}
+    sel.innerHTML='<option value="">-- Select a GitHub Repository --</option>'+ghReposCache.map((r,i)=>`<option value="${i}">${esc(r.name)} (${esc(r.language)})</option>`).join('');
+    sel.hidden=false;toast('Loaded '+ghReposCache.length+' GitHub repositories!');
+  }).catch(()=>toast('Could not load GitHub repos.'));
+  return;
+}
+if(e.target.id==='subAsgSubmitBtn'||e.target.id==='subActSubmitBtn'){
+  const isAct=e.target.id==='subActSubmitBtn';
+  const tl=($(isAct?'#subActTitle':'#subAsgTitle').value||'').trim(),lnk=($(isAct?'#subActLink':'#subAsgLink').value||'').trim();
+  const filEl=$(isAct?'#subActFile':'#subAsgFile'),fil=filEl&&filEl.files?filEl.files[0]:null;
+  if(!tl||(!lnk&&!fil)){toast('Enter a title and attach a file or link.');return}
+  const fd=new FormData();fd.append('submission_type',isAct?'activity':'assignment');fd.append('subject',activeSubj.subject);fd.append('item_title',tl);fd.append('link_url',lnk);fd.append('year',stuYear);if(fil)fd.append('file',fil);
+  fetch(API+'/api/manage/student/submit',{method:'POST',headers:AH(),body:fd}).then(async r=>{if(!r.ok){toast('Submission failed');return}toast((isAct?'Activity':'Assignment')+' submitted!');openSubjectScreen(activeSubj.subject,activeSubj.day,activeSubj.time,activeSubj.staff,isAct?'act':'asg')}).catch(()=>toast('Server error'));
+  return;
+}
+if(e.target.id==='deployProjBtn'){
+  const title=($('#projTitle').value||'').trim(),gh=($('#projGhUrl').value||'').trim(),fil=($('#projCodeFile')&&$('#projCodeFile').files?$('#projCodeFile').files[0]:null);
+  if(!title||(!gh&&!fil)){toast('Enter project title and GitHub URL or code file.');return}
+  const fd=new FormData();fd.append('subject',activeSubj.subject);fd.append('year',stuYear);fd.append('project_title',title);fd.append('github_repo_url',gh);fd.append('branch',$('#projBranch').value||'main');fd.append('entry_file',$('#projEntry').value||'index.html');fd.append('framework',$('#projFw').value);fd.append('description',$('#projDesc').value||'');if(fil)fd.append('file',fil);
+  e.target.disabled=true;e.target.textContent='Deploying…';
+  fetch(API+'/api/manage/subject/projects/deploy',{method:'POST',headers:AH(),body:fd}).then(async r=>{if(!r.ok){const j=await r.json().catch(()=>({}));toast(j.detail||'Deploy failed');e.target.disabled=false;e.target.textContent='🚀 Deploy Free Now';return}toast('Project Deployed Live!');await openSubjectScreen(activeSubj.subject,activeSubj.day,activeSubj.time,activeSubj.staff,'proj')}).catch(()=>{e.target.disabled=false;e.target.textContent='🚀 Deploy Free Now'});
+  return;
+}
+const svw=e.target.closest('[data-stuview]');if(svw){stuView=svw.dataset.stuview;setTrail([{label:svw.textContent.trim()}]);renderStuStage();return}
+const tmd=e.target.closest('[data-ttmode]');if(tmd){ttMode=tmd.dataset.ttmode;renderStuTimetableGrid();return}
+if(e.target.closest('#closeStuProf')||e.target.id==='stuProfileModal'){$('#stuProfileModal').hidden=true;$('#openStuProfileBtn').setAttribute('aria-expanded','false');return}
+const td=e.target.closest('[data-ttday]');if(td){ttDay=td.dataset.ttday;renderStuTimetableGrid();return}
 const nw=e.target.closest('summary');if(nw){const dt=nw.closest('details');if(dt&&dt.dataset.news)setTrail([{label:'Announcements & News'},{label:dt.dataset.news}]);}
-if(e.target.id==='openStuEdit'){const p=stuProfile||{};$('#spName').value=p.name||'';$('#spPhone').value=p.phone||'';$('#spCity').value=p.city||'';$('#spQual').value=p.qualification||'';$('#spSpec').value=p.specialization||'';$('#spPort').value=p.portfolio_url||'';$('#spBio').value=p.bio||'';$('#stuEditModal').hidden=false;return}
+if(e.target.id==='openStuEdit'){$('#stuProfileModal').hidden=true;const p=stuProfile||{};$('#spName').value=p.name||'';$('#spPhone').value=p.phone||'';$('#spCity').value=p.city||'';$('#spQual').value=p.qualification||'';$('#spSpec').value=p.specialization||'';$('#spPort').value=p.portfolio_url||'';$('#spBio').value=p.bio||'';$('#stuEditModal').hidden=false;return}
 if(e.target.id==='closeStuEdit'){$('#stuEditModal').hidden=true;return}
-if(e.target.id==='saveStuEditBtn'){fetch(API+'/api/manage/profile',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({full_name:$('#spName').value,phone:$('#spPhone').value,city:$('#spCity').value,qualification:$('#spQual').value,specialization:$('#spSpec').value,portfolio_url:$('#spPort').value,bio:$('#spBio').value})}).then(r=>r.json()).then(d=>{stuProfile=d;$('#stuEditModal').hidden=true;renderStuProfile();toast('Profile updated!')});return}
+if(e.target.id==='saveStuEditBtn'){fetch(API+'/api/manage/profile',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({full_name:$('#spName').value,phone:$('#spPhone').value,city:$('#spCity').value,qualification:$('#spQual').value,specialization:$('#spSpec').value,portfolio_url:$('#spPort').value,bio:$('#spBio').value})}).then(r=>r.json()).then(d=>{stuProfile=d;$('#stuEditModal').hidden=true;$('#stuProfileModal').hidden=false;renderStuProfile();toast('Profile updated!')});return}
 const vq=e.target.closest('[data-vq]');if(vq){const sel=vq.dataset.vq,cor=vq.dataset.vqcor,ok=sel===cor,wsecs=Math.max(1,Math.round((Date.now()-activeVidMeta.startTs)/1000));fetch(API+'/api/manage/student/video-performance',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({year:stuYear,subject:activeVidMeta.subject,lecture_id:activeVidMeta.lectureId,lecture_title:activeVidMeta.title,video_asset_id:activeVidMeta.assetId,question_index:1,question_text:vq.dataset.vqtxt,selected_option:sel,correct_option:cor,is_correct:ok,watch_seconds:wsecs})}).then(r=>r.json()).then(d=>{if($('#svQuizMsg'))$('#svQuizMsg').textContent=(ok?'✅ Correct! ':'ℹ️ Saved! ')+'Recorded in your Video Performance table ('+d.watch_display+').';fetchStuTablesAndSlots();});return}
 const pv=e.target.closest('[data-spv]');if(pv){openVideoPlayer(pv.dataset.spv,pv.dataset.tlt);return}
 if(e.target.closest('#svclose')){$('#svid').pause();$('#svid').removeAttribute('src');$('#svv').hidden=true;return}
@@ -344,6 +674,7 @@ const p=e.target.closest('[data-p]');if(p){pur=p.dataset.p;hub();return}
 const t=e.target.closest('[data-t]');if(t){setTrail([{label:t.textContent.trim()||'Option'}]);toast(t.dataset.t);return}
 const f=e.target.closest('[data-f]');if(f){let l=[];try{l=JSON.parse(localStorage.getItem('cm_feedback'))||[]}catch(x){}let w='Student';try{w=JSON.parse(localStorage.getItem('cm_user')).name||w}catch(x){}const subVal=$('#fsub').value;l.push({msg:f.dataset.f,sub:subVal,who:w,ts:Date.now()});localStorage.setItem('cm_feedback',JSON.stringify(l));fetch(API+'/api/manage/student/feedback',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({subject:subVal,message:f.dataset.f,year:stuYear})}).catch(()=>{});setTrail([{label:'Tell your teacher'},{label:subVal},{label:f.dataset.f}]);toast('Sent to your teacher: '+f.dataset.f);return}
 const sm=e.target.closest('[data-subm]');if(sm){setTrail([{label:'Lectures & Study Hub',act:'hub'},{label:sub,act:'hub'},{label:'Submit Work'}]);submitWork(sm);return}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#stuProfileModal')&&!$('#stuProfileModal').hidden){$('#stuProfileModal').hidden=true;if($('#openStuProfileBtn'))$('#openStuProfileBtn').setAttribute('aria-expanded','false')}if($('#stuEditModal')&&!$('#stuEditModal').hidden)$('#stuEditModal').hidden=true;if($('#logoutConfirmModal')&&!$('#logoutConfirmModal').hidden)$('#logoutConfirmModal').hidden=true}});
 dash();
 </script>
 </body>

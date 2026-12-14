@@ -4,34 +4,34 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin dashboard · ClassMitra</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#eef1f4;--card:#fff;--ink:#14212b;--muted:#5b6b78;--line:#d5dce2;--board:#1f4d4a;--deep:#163836;--chalk:#f2efe4;--mark:#e8a317;--alert:#c2412d;--ok:#2f7d4f;--r:14px}
+:root{--paper:#eef1f4;--card:#fff;--ink:#14212b;--muted:#5b6b78;--line:#d5dce2;--board:#1f4d4a;--deep:#163836;--chalk:#f2efe4;--mark:#e8a317;--alert:#c2412d;--ok:#2f7d4f;--r:14px;--font:"Inter",system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
-h1,h2,h3,.brand,.btn{font-family:"Bricolage Grotesque",sans-serif}
-h2{margin:0 0 4px;font-size:1.2rem}p{margin:0}
-.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 24px;background:var(--card);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.3rem;color:var(--ink);text-decoration:none;margin-right:auto}
-.top a.out{color:var(--board);font-weight:600}.hi{color:var(--muted)}
-.top .navbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:9px;text-decoration:none;font:700 .88rem "Bricolage Grotesque",sans-serif;border:1.5px solid var(--line);color:var(--ink);background:#fff;transition:.15s}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.45 var(--font)}
+h1,h2,h3,.brand,.btn,button,input,select,textarea{font-family:var(--font)}
+h2{margin:0 0 4px;font-size:1.15rem;font-weight:700}p{margin:0}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 22px;background:var(--card);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:1.22rem;color:var(--ink);text-decoration:none;margin-right:auto}
+.out-btn{border:1.5px solid #f0c2ba;background:#fff5f3;color:var(--alert);font-weight:700;font-size:.85rem;padding:7px 14px;border-radius:9px;cursor:pointer;transition:.15s}.out-btn:hover{background:var(--alert);color:#fff;border-color:var(--alert)}.hi{color:var(--muted);font-size:.88rem;font-weight:600}
+.top .navbtn{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:9px;text-decoration:none;font-weight:700;font-size:.84rem;border:1.5px solid var(--line);color:var(--ink);background:#fff;transition:.15s}
 .top .navbtn:hover{border-color:var(--board);transform:translateY(-1px)}
 .top .navbtn.go{background:var(--board);border-color:var(--board);color:#fff}
 .top .navbtn.mark{background:var(--mark);border-color:var(--mark);color:var(--mark-ink,#2a1d00)}
 .lec-actions{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
 .lec-actions a{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-main{max-width:1320px;margin:0 auto;padding:24px}
-.layout{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}.col{display:grid;gap:20px;min-width:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;animation:rise .45s both}
+main{max-width:1420px;margin:0 auto;padding:12px 22px 20px}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.col{display:grid;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;animation:rise .4s both;box-shadow:0 4px 14px rgba(20,33,43,.04)}
 .sub{color:var(--muted);font-size:.9rem;margin-bottom:12px}
 .slide{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory}
 .chip{flex:0 0 auto;scroll-snap-align:start;min-width:112px;text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;cursor:pointer;font:inherit;color:var(--ink);transition:.2s}
-.chip b{display:block;font-family:"Bricolage Grotesque";font-size:1.15rem}.chip span{font-size:.8rem;color:var(--muted)}
+.chip b{display:block;font-size:1.12rem;font-weight:700}.chip span{font-size:.8rem;color:var(--muted)}
 .chip:hover{border-color:var(--board)}.chip.on{background:var(--board);border-color:var(--board);color:#fff}.chip.on span{color:#cfe0d9}
 .lab{font-weight:600;font-size:.9rem;margin:8px 0 4px}
 .body{animation:slide .35s both}
 .now{border-radius:12px;padding:16px;color:#fff;background:var(--board)}.now.done{background:#4a5b55}.now.idle{background:#33505c}
-.now b{font:700 1.15rem "Bricolage Grotesque"}.now small{display:block;color:#d6e6df}
+.now b{font:700 1.12rem var(--font)}.now small{display:block;color:#d6e6df}
 .meter{height:7px;background:rgba(255,255,255,.25);border-radius:7px;margin:10px 0 8px;overflow:hidden}.meter i{display:block;height:100%;background:var(--mark);transition:width 1s}
 .msg{background:rgba(0,0,0,.2);border-radius:8px;padding:8px 12px;font-size:.9rem;margin-top:8px}
 select,input[type=text],textarea{padding:9px 12px;border:1.5px solid var(--line);border-radius:9px;font:inherit;background:#fff;color:var(--ink);min-width:0}
@@ -40,7 +40,7 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--board)}
 .sjh{display:flex;justify-content:space-between;gap:8px;font-weight:600}.sjh em{font-style:normal;color:var(--ok)}
 .tp{display:flex;gap:4px;margin-top:8px}.tp i{flex:1;height:14px;border-radius:4px;border:1.5px solid var(--line);background:#fff}.tp i.on{background:var(--ok);border-color:var(--ok)}
 .sjf{font-size:.82rem;color:var(--muted);margin-top:4px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}.st{background:var(--paper);border-radius:10px;padding:10px 12px}.st b{display:block;font:800 1.4rem "Bricolage Grotesque"}.st span{font-size:.8rem;color:var(--muted)}.st.bad b{color:var(--alert)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}.st{background:var(--paper);border-radius:10px;padding:10px 12px}.st b{display:block;font:800 1.35rem var(--font)}.st span{font-size:.8rem;color:var(--muted)}.st.bad b{color:var(--alert)}
 details{border:1.5px solid var(--line);border-radius:10px;padding:9px 12px}summary{cursor:pointer;font-weight:600}
 .rolls{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.rolls span{background:#fde8e4;color:var(--alert);border-radius:7px;padding:2px 9px;font-size:.85rem;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:.92rem}th{text-align:left;color:var(--muted);font-weight:500;padding:6px 4px}td{padding:7px 4px;border-top:1px solid var(--line)}
@@ -70,8 +70,8 @@ textarea{width:100%;resize:vertical}
 .tbox{background:var(--card);border-radius:20px;width:100%;max-width:980px;max-height:94vh;overflow:auto;display:grid;grid-template-columns:240px 1fr;gap:20px;padding:22px;position:relative;animation:rise .35s both}
 .tbox .x{position:absolute;top:8px;right:14px;border:0;background:none;font-size:30px;cursor:pointer;color:var(--ink)}
 .stage{background:#e4efed;border-radius:16px;display:flex;flex-direction:column;align-items:center;padding:14px;gap:8px}.stage svg{width:100%;max-width:210px;height:auto}
-.stage .nm{font:700 1rem "Bricolage Grotesque"}.stage .ts{font-size:.85rem;color:var(--muted)}
-.tb{background:var(--board);color:#fff;border-radius:14px;padding:18px;min-height:150px}.tb h3{margin:0 0 8px;font:800 1.3rem "Bricolage Grotesque";color:var(--mark)}
+.stage .nm{font:700 1rem var(--font)}.stage .ts{font-size:.85rem;color:var(--muted)}
+.tb{background:var(--board);color:#fff;border-radius:14px;padding:18px;min-height:150px}.tb h3{margin:0 0 8px;font:800 1.25rem var(--font);color:var(--mark)}
 .tb p{margin:0;font-size:1.05rem;line-height:1.6}.tb ul{margin:12px 0 0;padding-left:20px;color:#cfe0d9}
 .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}.cnt{color:var(--muted);font-size:.9rem;margin-top:8px}
 #av #arm{transform-origin:150px 190px}.speaking #arm{animation:gest 1.3s ease-in-out infinite}.speaking #head{animation:nod 1.1s ease-in-out infinite}
@@ -84,33 +84,41 @@ textarea{width:100%;resize:vertical}
 
 .crumb{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px;font-size:.95rem;color:var(--muted)}.crumb a{color:var(--board);font-weight:600;text-decoration:none}.crumb a:hover{text-decoration:underline}
 .opts{display:grid;gap:10px}.opt{display:flex;align-items:center;gap:14px;border:2px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--ink);background:#fff;transition:.2s}
-.opt:hover{border-color:var(--board);transform:translateX(4px)}.opt .bd{min-width:58px;text-align:center;background:var(--board);color:#fff;border-radius:9px;padding:8px 6px;font:800 .9rem "Bricolage Grotesque"}
-.opt b{display:block;font-family:"Bricolage Grotesque"}.opt span{color:var(--muted);font-size:.86rem}.opt::after{content:"\203A";margin-left:auto;font-size:1.6rem;color:var(--muted)}
+.opt:hover{border-color:var(--board);transform:translateX(4px)}.opt .bd{min-width:58px;text-align:center;background:var(--board);color:#fff;border-radius:9px;padding:8px 6px;font:800 .88rem var(--font)}
+.opt b{display:block;font-weight:700}.opt span{color:var(--muted);font-size:.86rem}.opt::after{content:"\203A";margin-left:auto;font-size:1.6rem;color:var(--muted)}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.tab{border:2px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px;font:600 .9rem inherit;font-family:inherit;cursor:pointer}.tab.on{background:var(--board);border-color:var(--board);color:#fff}
 .scroll{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:10px}.scroll table td,.scroll table th{padding:7px 10px}
 .add{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.add input{flex:1;min-width:120px}
-.li{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.big{font:800 2rem "Bricolage Grotesque";color:var(--ok)}
+.li{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}.big{font:800 1.9rem var(--font);color:var(--ok)}
 .d small.c{font-size:.72rem;font-weight:500;color:var(--muted)}.d{min-height:56px}
 .sc{font-size:.75rem;color:var(--muted)}
-.lwrap{max-width:1320px;margin:0 auto 28px;padding:0 24px}
+.lwrap{max-width:1420px;margin:0 auto 36px;padding:0 28px}
 .lrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0 14px}
 .lrow input{flex:1;min-width:260px}
 .scard{border:1.5px solid var(--line);border-radius:12px;padding:14px;margin-top:10px;background:var(--paper)}
 .shd{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
 .spills{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.spill{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-size:.78rem;font-weight:600}
-.trail-bar{max-width:1320px;margin:14px auto 0;padding:0 24px}.trail-inner{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:9px 14px;font-size:.9rem}
-.trail-step{border:0;background:var(--paper);color:var(--board);font-weight:700;padding:4px 10px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:.85rem}.trail-step:hover{background:#e4efed}.trail-step.cur{background:var(--board);color:#fff;cursor:default}.trail-sep{color:var(--muted);font-weight:700}
-.prof-wrap{width:100%}.dash-shell{max-width:1360px;margin:0 auto;padding:16px 24px 28px;display:grid;grid-template-columns:300px 1fr;gap:22px;align-items:start}.dash-shell main{max-width:none;margin:0;padding:0}
-.prof-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:14px;position:sticky;top:16px}
-.prof-left{display:flex;flex-direction:column;align-items:center;text-align:center;padding-bottom:12px;border-bottom:1px solid var(--line)}.prof-name-top{margin:0 0 8px;font:800 1.24rem "Bricolage Grotesque",sans-serif;color:var(--board)}
-.prof-img-box{width:124px;height:124px;border-radius:20px;border:3px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;margin-bottom:8px;box-shadow:0 10px 24px rgba(20,33,43,.12)}
-.prof-img-box img{width:100%;height:100%;object-fit:cover}.prof-init{font:800 2.4rem "Bricolage Grotesque",sans-serif;color:var(--board)}
+.trail-bar{max-width:1420px;margin:8px auto 0;padding:0 22px}.trail-inner{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:.82rem}
+.trail-step{border:0;background:var(--paper);color:var(--board);font-weight:700;padding:3px 9px;border-radius:7px;cursor:pointer;font-size:.8rem}.trail-step:hover{background:#e4efed}.trail-step.cur{background:var(--board);color:#fff;cursor:default}.trail-sep{color:var(--muted);font-weight:700}
+.prof-trigger{display:inline-flex;align-items:center;gap:10px;padding:5px 14px 5px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font-weight:700;font-size:.9rem;cursor:pointer;transition:.15s;text-align:left}
+.prof-trigger:hover{border-color:var(--board);background:#fff}
+.prof-mini-av{width:38px;height:38px;border-radius:9px;border:2px solid var(--mark);overflow:hidden;background:var(--board);color:#fff;display:grid;place-items:center;font-size:.88rem;font-weight:800;flex-shrink:0}
+.prof-mini-av img{width:100%;height:100%;object-fit:cover}
+.prof-trig-txt{display:flex;flex-direction:column;line-height:1.18}
+.prof-trig-txt strong{font-size:.88rem;color:var(--board)}
+.prof-trig-txt small{font-size:.73rem;font-weight:600;color:var(--muted)}
+.prof-left{display:flex;flex-direction:column;align-items:center;text-align:center;padding-bottom:14px;border-bottom:1px solid var(--line)}.prof-name-top{margin:0 0 8px;font-weight:800;font-size:1.22rem;color:var(--board)}
+.prof-img-box{width:120px;height:120px;border-radius:20px;border:3px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;margin-bottom:10px;box-shadow:0 10px 24px rgba(20,33,43,.12)}
+.prof-img-box img{width:100%;height:100%;object-fit:cover}.prof-init{font-weight:800;font-size:2.2rem;color:var(--board)}
 .prof-up{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:5px;padding:6px 12px;border-radius:8px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:.8rem;font-weight:700;cursor:pointer}.prof-up input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.prof-info{width:100%}.prof-role{display:inline-block;background:var(--board);color:#fff;font-size:.76rem;font-weight:800;padding:3px 11px;border-radius:99px;margin-bottom:8px;text-transform:uppercase;letter-spacing:.03em}
-.prof-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:6px}.prof-kv{background:var(--paper);border-radius:9px;padding:7px 11px;font-size:.84rem}.prof-kv small{display:block;color:var(--muted);font-size:.73rem}.prof-kv b{color:var(--ink);word-break:break-word}
-@media(max-width:960px){.dash-shell{grid-template-columns:1fr}.prof-card{position:static}.prof-grid{grid-template-columns:repeat(auto-fit,minmax(175px,1fr))}}
+.prof-info{width:100%;margin-top:12px}.prof-role{display:inline-block;background:var(--board);color:#fff;font-size:.74rem;font-weight:800;padding:3px 11px;border-radius:99px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.03em}
+.prof-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px}.prof-kv{background:var(--paper);border-radius:9px;padding:8px 12px;font-size:.84rem}.prof-kv small{display:block;color:var(--muted);font-size:.72rem}.prof-kv b{color:var(--ink);word-break:break-word}
+@media(max-width:600px){.prof-grid{grid-template-columns:1fr}}
+.tt-days{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 10px}.tt-day-btn{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:5px 11px;font-weight:700;font-size:.8rem;cursor:pointer;color:var(--ink)}.tt-day-btn.on{background:var(--board);border-color:var(--board);color:#fff}
+.tt-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:11px;margin-bottom:12px}.tt-table{width:100%;border-collapse:collapse;font-size:.86rem}.tt-table th{background:var(--paper);padding:8px 10px;font-weight:700}.tt-table td{padding:8px 10px}.tt-table tr.brk{background:#fff8e6;color:#7a5200;font-weight:700}
 </style>
 <script src="static/theme.js"></script>
+<script src="static/timetable_board.js"></script>
 <script>
 (function(){try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');
 if(!u||!t||u.role!=='admin'){location.replace('login.html');return}
@@ -119,13 +127,14 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 </script>
 </head>
 <body>
-<header class="top"><a class="brand" href="admin.html#/"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e8a317"/><path d="M26 13A10 10 0 1 0 26 27" fill="none" stroke="#1f4d4a" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="20" r="3.2" fill="#1f4d4a"/></svg>ClassMitra</a><a class="navbtn go" id="topStudioLink" href="lecture-studio.html">🎬 Lecture Studio (PPT &amp; Video)</a><a class="navbtn mark" id="topBoardLink" href="smartboard.html">📺 Smart TV Board</a><a class="navbtn" id="hodDashBtn" href="hod.html" hidden>🏫 HOD Dashboard</a><span class="hi" id="hi">Admin Dashboard</span><a class="out" href="login.html">Log out</a></header>
+<header class="top"><button type="button" class="prof-trigger" id="openAdmProfileBtn" aria-haspopup="dialog" aria-expanded="false"><span class="prof-mini-av" id="admMiniAv">P</span><span class="prof-trig-txt"><strong>My Profile</strong><small id="admMiniName">View Details</small></span></button><a class="brand" href="admin.html#/"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e8a317"/><path d="M26 13A10 10 0 1 0 26 27" fill="none" stroke="#1f4d4a" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="20" r="3.2" fill="#1f4d4a"/></svg>ClassMitra</a><a class="navbtn go" id="topStudioLink" href="lecture-studio.html">🎬 Lecture Studio (PPT &amp; Video)</a><a class="navbtn mark" id="topBoardLink" href="smartboard.html">📺 Smart TV Board</a><a class="navbtn" id="hodDashBtn" href="hod.html" hidden>🏫 HOD Dashboard</a><span class="hi" id="hi">Admin Dashboard</span><button type="button" class="out-btn" id="logoutTriggerBtn">Log out</button></header>
 <div class="trail-bar"><div class="trail-inner" id="adminNavTrail" aria-label="Admin navigation trail"></div></div>
-<div class="dash-shell">
-<aside class="prof-wrap" aria-label="Professor Profile"><div class="prof-card" id="admProfileCard">Loading professor profile…</div></aside>
 <main id="app"></main>
-</div>
+<div class="tv" id="admProfileModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:720px;padding:28px" role="dialog" aria-modal="true" aria-label="My Profile"><button class="x" id="closeAdmProf" aria-label="Close">&times;</button><div id="admProfileCard">Loading profile…</div></div></div>
+<div class="tv" id="logoutConfirmModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:420px;text-align:center;padding:26px" role="dialog" aria-modal="true" aria-label="Confirm Log Out"><button class="x" id="cancelLogoutX" aria-label="Close">&times;</button><h2 style="margin-bottom:6px">Confirm Log Out</h2><p class="sub" style="margin-bottom:18px">Are you sure you want to log out of your Staff Dashboard?</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn g" id="cancelLogoutBtn">Stay Logged In</button><button type="button" class="btn" id="confirmLogoutBtn" style="background:var(--alert);color:#fff">Yes, Log Out</button></div></div></div>
 <div class="tv" id="admEditModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:520px" role="dialog" aria-modal="true" aria-label="Edit Professor Profile"><button class="x" id="closeAdmEdit" aria-label="Close">&times;</button><h2 style="margin-bottom:4px">Edit Staff / Professor Profile</h2><p class="sub">Update your personal and academic profile details.</p><div style="display:grid;gap:9px"><input id="apName" type="text" placeholder="Full Name"><input id="apPhone" type="text" placeholder="Phone / WhatsApp"><input id="apCity" type="text" placeholder="City"><input id="apQual" type="text" placeholder="Qualification (e.g. M.Tech / Ph.D.)"><input id="apSpec" type="text" placeholder="Specialization"><input id="apPort" type="text" placeholder="Portfolio / LinkedIn link"><input id="apBio" type="text" placeholder="Short bio"><button type="button" class="btn go" id="saveAdmEditBtn">Save Profile</button></div></div></div>
+<div class="tv" id="slotEditModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:480px" role="dialog" aria-modal="true" aria-label="Edit Timetable Slot"><button class="x" id="closeSlotEdit" aria-label="Close">&times;</button><h2 style="margin-bottom:4px">Edit Timetable Slot</h2><p class="sub" id="seMeta">Edit subject &amp; teacher — updates the live timetable image automatically.</p><div style="display:grid;gap:10px"><label style="font-size:.82rem;font-weight:700;color:var(--muted)">Subject Name<input id="seSubject" type="text" placeholder="e.g. Data Structures" style="width:100%;margin-top:4px"></label><label style="font-size:.82rem;font-weight:700;color:var(--muted)">Assigned Teacher<select id="seTeacher" style="width:100%;margin-top:4px"></select></label><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn go" id="saveSlotEditBtn">Save &amp; Update Live Image</button><button type="button" class="btn g" id="clearSlotEditBtn" hidden>Clear Slot</button></div></div></div></div>
+<div class="tv" id="admSubjModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:860px;padding:26px" role="dialog" aria-modal="true" aria-label="Subject Syllabus and Lectures"><button class="x" id="closeAdmSubj" aria-label="Close">&times;</button><div id="admSubjBody">Loading subject workspace…</div></div></div>
 <section class="lwrap" aria-label="Bottom Student Lookup">
   <div class="card" id="stuLookupCard">
     <h2>Student Deep Lookup (Department · Year · Division · Name / Roll No)</h2>
@@ -158,8 +167,18 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 <script>
 const $=s=>document.querySelector(s),J=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}},P2=n=>String(n).padStart(2,'0');
 const DEPT=[['COMP','Computer Engineering'],['IT','Information Technology'],['AIDS','AI and Data Science'],['ENTC','Electronics and Telecommunication'],['MECH','Mechanical Engineering'],['CIVIL','Civil Engineering'],['ELEC','Electrical Engineering']];
-const YEAR=[['FE','First Year'],['SE','Second Year'],['TE','Third Year'],['BE','Fourth Year']],DIV=['A','B','C','D'],SUB=[1,2,3,4,5].map(n=>'Subject '+n),SLOT=[[9,10],[10,11],[11,12],[12,13],[14,15]];
-let tab='students',sub=0,day=null,demo='',store={},q='',attSubIdx=0,realStudents=[],subScope='mine',adminSubsData={allocated_subjects:[],submissions:[]},staffData={current_admin:{},staff_list:[],allocations:[]},admProfile=null,admNews=[],trailActions=[],myTablesData={tables:[],class_records:[],daily_work:[]},instStartTs=Date.now();
+const YEAR=[['FE','First Year'],['SE','Second Year'],['TE','Third Year'],['BE','Fourth Year']],DIV=['A','B','C','D'],SUB=[1,2,3,4,5].map(n=>'Subject '+n),SLOT=[[7,9],[9,10],[10,11],[11.5,12.5],[12.5,13.5]];
+const ADM_DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const ADM_TT_META=[
+  {time_slot:'07:00-09:00',display_time:'07:00 AM – 09:00 AM',slot_kind:'Practical',duration:'2 hr',is_break:false},
+  {time_slot:'09:00-10:00',display_time:'09:00 AM – 10:00 AM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
+  {time_slot:'10:00-11:00',display_time:'10:00 AM – 11:00 AM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
+  {time_slot:'11:00-11:30',display_time:'11:00 AM – 11:30 AM',slot_kind:'Break',duration:'30 min',is_break:true},
+  {time_slot:'11:30-12:30',display_time:'11:30 AM – 12:30 PM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
+  {time_slot:'12:30-13:30',display_time:'12:30 PM – 01:30 PM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
+];
+let tab='students',sub=0,day=null,demo='',store={},q='',attSubIdx=0,realStudents=[],subScope='mine',adminSubsData={allocated_subjects:[],submissions:[]},staffData={current_admin:{},staff_list:[],allocations:[]},admProfile=null,admNews=[],trailActions=[],myTablesData={tables:[],class_records:[],daily_work:[]},instStartTs=Date.now(),admTtSlots=[],admTtDay=ADM_DAYS[Math.max(0,Math.min(5,(new Date().getDay()||1)-1))],mySchedSlots=[],mySchedDay=ADM_DAYS[Math.max(0,Math.min(5,(new Date().getDay()||1)-1))],admTtImg=null,admTtView='edit',editSlotCtx=null;
+const fmtHr=h=>{const hr=Math.floor(h),mn=Math.round((h-hr)*60),ap=hr>=12?'PM':'AM',h12=hr>12?hr-12:(hr||12);return P2(h12)+':'+P2(mn)+' '+ap};
 try{const u=J('cm_user',null);if(u&&u.name){admProfile={name:u.name};$('#hi').textContent=u.name+' Dashboard'}}catch(e){}
 function admRoot(){return ((admProfile&&admProfile.name)||'Professor')+' Dashboard'}
 function updateAdminTrail(extra){
@@ -178,21 +197,25 @@ function updateAdminTrail(extra){
   }).join('');
 }
 function renderAdminProfile(){
-  const card=$('#admProfileCard');if(!card)return;
   const p=admProfile||{};const name=p.name||'Professor';
   document.title=name+' Dashboard · ClassMitra';
   if($('#hi'))$('#hi').textContent=name+' Dashboard';
   const init=(name.split(/\s+/).map(x=>x[0]).slice(0,2).join('')||'P').toUpperCase();
   const imgHtml=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:`<span class="prof-init">${esc(init)}</span>`;
+  const mini=$('#admMiniAv');if(mini)mini.innerHTML=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:esc(init);
+  if($('#admMiniName'))$('#admMiniName').textContent=name;
+  if($('#hodDashBtn'))$('#hodDashBtn').hidden=!(/hod|head of department/i.test(p.designation||''));
+  updateAdminTrail();
+  const card=$('#admProfileCard');if(!card)return;
   card.innerHTML=`<div class="prof-left">
     <h2 class="prof-name-top">${esc(name)}</h2>
     <div class="prof-img-box">${imgHtml}</div>
     <label class="prof-up">📷 Upload / Change Photo<input type="file" id="admPhotoInput" accept="image/*" aria-label="Upload professor profile photo"></label>
   </div>
   <div class="prof-info">
-    <span class="prof-role">${esc(p.designation||'Professor')} · Admin Portal</span>
+    <span class="prof-role">${esc(p.designation||'Staff')} · Profile</span>
     <div class="prof-grid">
-      <div class="prof-kv"><small>Professor Name</small><b>${esc(name)}</b></div>
+      <div class="prof-kv"><small>Full Name</small><b>${esc(name)}</b></div>
       <div class="prof-kv"><small>Employee ID</small><b>${esc(p.employee_id||'—')}</b></div>
       <div class="prof-kv"><small>Designation</small><b>${esc(p.designation||'—')}</b></div>
       <div class="prof-kv"><small>Departments</small><b>${esc(p.departments||'All')}</b></div>
@@ -202,24 +225,24 @@ function renderAdminProfile(){
       ${p.city?`<div class="prof-kv"><small>City</small><b>${esc(p.city)}</b></div>`:''}
       ${p.qualification?`<div class="prof-kv"><small>Qualification</small><b>${esc(p.qualification)}</b></div>`:''}
       ${p.specialization?`<div class="prof-kv"><small>Specialization</small><b>${esc(p.specialization)}</b></div>`:''}
+      ${p.portfolio_url?`<div class="prof-kv"><small>Portfolio</small><b>${esc(p.portfolio_url)}</b></div>`:''}
       ${p.bio?`<div class="prof-kv"><small>About</small><b>${esc(p.bio)}</b></div>`:''}
     </div>
-    <button type="button" class="btn g sm" id="openAdmEdit" style="width:100%;margin-top:10px">✏️ Edit Profile Details</button>
+    <button type="button" class="btn g sm" id="openAdmEdit" style="width:100%;margin-top:12px">✏️ Edit Profile Details</button>
   </div>`;
-  if($('#hodDashBtn'))$('#hodDashBtn').hidden=!(/hod|head of department/i.test(p.designation||''));
-  updateAdminTrail();
 }
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)};
 const rng=s=>{let a=0;for(const c of s)a=(a*31+c.charCodeAt(0))>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
 const path=()=>location.hash.replace(/^#\/?/,'').split('/').filter(Boolean),scope=()=>path().join('-')||'ALL';
 function D(){const k=scope();if(!store[k]){const r=rng(k);const rolls=[];while(rolls.length<6+Math.floor(r()*8)){const n=1+Math.floor(r()*60);if(!rolls.includes(n))rolls.push(n)}rolls.sort((a,b)=>a-b);
 store[k]={students:Array.from({length:60},(_,i)=>({roll:i+1,name:'Student '+P2(i+1),att:Math.round(65+r()*33)})),notes:SUB.map((s,i)=>['Introduction notes of '+s]),act:SUB.map((s,i)=>['Practice activity 1 of '+s]),sb:SUB.map(s=>2+Math.floor(r()*9)),rolls}}return store[k]}
-const now=()=>{const d=new Date();if(demo==='run')d.setHours(10,30,0,0);if(demo==='end')d.setHours(13,30,0,0);return d};
+const now=()=>{const d=new Date();if(demo==='run')d.setHours(9,30,0,0);if(demo==='end')d.setHours(13,45,0,0);return d};
 const taken=(d,i)=>{const n=now(),h=n.getHours()+n.getMinutes()/60;return d<n.getDate()?rng(scope()+d+i)()>.15:d===n.getDate()?h>=SLOT[i][1]:false},cnt=(d,i)=>44+Math.floor(rng(scope()+d+'p'+i)()*16);
 function nowHtml(){const n=now(),h=n.getHours()+n.getMinutes()/60;if(n.getDay()===0&&!demo)return`<div class="now idle"><b>No lectures today</b><small>Sunday is a holiday.</small></div>`;
-let i=SLOT.findIndex(s=>h>=s[0]&&h<s[1]);if(i>=0){const s=SLOT[i];return`<div class="now"><b>${SUB[i]} is going on</b><small>${P2(s[0])}:00 to ${P2(s[1])}:00 · ends in ${Math.round((s[1]-h)*60)} min · ${cnt(n.getDate(),i)} of 60 students present</small><div class="meter"><i style="width:${Math.round((h-s[0])*100)}%"></i></div><div class="msg">Message: ${SUB[i]} lecture started at ${P2(s[0])}:00 and will end at ${P2(s[1])}:00.</div></div>`}
-let last=-1;SLOT.forEach((s,j)=>{if(h>=s[1])last=j});if(last<0)return`<div class="now idle"><b>No lecture right now</b><small>First lecture: ${SUB[0]} at 09:00</small></div>`;
-return`<div class="now done"><b>${SUB[last]} lecture completed</b><small>Ended at ${P2(SLOT[last][1])}:00 · ${cnt(n.getDate(),last)} of 60 students were present</small><div class="msg">Message: ${SUB[last]} lecture is completed at ${P2(SLOT[last][1])}:00. ${SLOT[last+1]?'Next: '+SUB[last+1]+' at '+P2(SLOT[last+1][0])+':00.':'All lectures are done for today.'}</div></div>`}
+if(h>=11&&h<11.5)return`<div class="now idle"><b>Break / Recess (30 min)</b><small>11:00 AM to 11:30 AM · Next lecture starts at 11:30 AM</small></div>`;
+let i=SLOT.findIndex(s=>h>=s[0]&&h<s[1]);if(i>=0){const s=SLOT[i],tp=i===0?'Practical (2 hr)':'Lecture (1 hr)';return`<div class="now"><b>${SUB[i]} (${tp}) is going on</b><small>${fmtHr(s[0])} to ${fmtHr(s[1])} · ends in ${Math.round((s[1]-h)*60)} min · ${cnt(n.getDate(),i)} of 60 students present</small><div class="meter"><i style="width:${Math.round(((h-s[0])/(s[1]-s[0]))*100)}%"></i></div><div class="msg">Message: ${SUB[i]} ${tp} started at ${fmtHr(s[0])} and will end at ${fmtHr(s[1])}.</div></div>`}
+let last=-1;SLOT.forEach((s,j)=>{if(h>=s[1])last=j});if(last<0)return`<div class="now idle"><b>No lecture right now</b><small>First Practical (2 hr): ${SUB[0]} at 07:00 AM</small></div>`;
+return`<div class="now done"><b>${SUB[last]} completed</b><small>Ended at ${fmtHr(SLOT[last][1])} · ${cnt(n.getDate(),last)} of 60 students were present</small><div class="msg">Message: ${SUB[last]} ended at ${fmtHr(SLOT[last][1])}. ${SLOT[last+1]?'Next: '+SUB[last+1]+' at '+fmtHr(SLOT[last+1][0])+'.':'All practicals and lectures are done for today.'}</div></div>`}
 function annHtml(){const s=scope();
 return`<section class="card"><h2>Announcements &amp; Campus News</h2><p class="sub">Posting for: <b>${s==='ALL'?'Everyone (All Students)':s.replace(/-/g,' / ')}</b>. Students see this live on their dashboard.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><select id="ac" aria-label="News category"><option value="Notice">Notice</option><option value="Exam">Exam</option><option value="Assignment">Assignment</option><option value="Lecture">Lecture</option><option value="Event">Event</option></select><input type="text" id="atitle" placeholder="News headline / title" style="flex:1;min-width:180px"></div>
@@ -231,10 +254,105 @@ async function uploadAdminPhoto(file){if(!file)return;const fd=new FormData();fd
 async function loadAnnouncements(){const box=$('#an');if(!box)return;
  try{const r=await fetch(`${API}/api/manage/announcements?scope=${encodeURIComponent(scope())}`,{headers:AH()});if(!r.ok)return;admNews=await r.json();
  box.innerHTML=admNews.length?admNews.map(x=>`<div class="ann" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div><b>[${esc(x.category)}] ${esc(x.title)}</b><br>${esc(x.body)}<br><small>${esc(x.author_name)} · ${x.scope==='ALL'?'Everyone':esc(x.scope.replace(/-/g,' / '))} · ${x.created_at?new Date(x.created_at).toLocaleDateString('en-IN'):''}</small></div><button class="btn g sm" data-delann="${x.id}">Delete</button></div>`).join(''):'<p class="sub" style="margin-top:8px">No announcements published yet.</p>'}catch(e){}}
-const ttCard=(t)=>`<section class="card"><h2>${t}</h2><p class="sub">Upload the timetable as an image.</p><label class="drop" id="drop"><input class="sr" id="file" type="file" accept="image/*"><b>Drop the timetable image here</b><span>or click to choose an image, up to 8 MB</span></label><div id="tt"></div></section>`;
-async function tt(){const k='cm_timetable_'+(path().join('-')||'COLLEGE'),box=$('#tt'),t=J(k,null);if(!t||!t.type.startsWith('image/')){box.innerHTML='<div class="empty">No timetable uploaded yet.</div>';return}
-box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>${t.name}</b><span><a class="btn g sm" href="${t.data}" target="_blank" rel="noopener" style="text-decoration:none">Open full size</a> <button class="btn g sm" id="rm">Remove</button></span></div><div class="ttbox"><img src="${t.data}" alt="Timetable"></div>`}
-function save(f){if(!f)return;if(!f.type.startsWith('image/'))return toast('Please choose an image file.');if(f.size>8388608)return toast('Image is larger than 8 MB.');const r=new FileReader();r.onload=()=>{try{localStorage.setItem('cm_timetable_'+(path().join('-')||'COLLEGE'),JSON.stringify({name:f.name,type:f.type,data:r.result}));toast('Timetable saved')}catch(e){toast('Image is too big to keep in the browser.')}tt()};r.readAsDataURL(f)}
+async function loadMyStaffSchedule(){
+  try{const r=await fetch(API+'/api/manage/admin/my-schedule',{headers:AH()});if(r.ok){const d=await r.json();mySchedSlots=d.slots||[];renderMyStaffSchedule()}}catch(e){renderMyStaffSchedule()}
+}
+function renderMyStaffSchedule(){
+  const bx=$('#myStaffScheduleBox');if(!bx)return;
+  const btns=`<div class="tt-days">${ADM_DAYS.map(d=>`<button type="button" class="tt-day-btn ${d===mySchedDay?'on':''}" data-myschday="${d}">${d}</button>`).join('')}<button type="button" class="tt-day-btn ${mySchedDay==='WEEK'?'on':''}" data-myschday="WEEK">📅 Full Week (Mon–Sat)</button></div>`;
+  if(mySchedDay==='WEEK'){
+    const wRows=ADM_TT_META.map(m=>{
+      if(m.is_break)return `<tr class="brk"><td><b>${esc(m.display_time)}</b><br><small>☕ Break (30 min)</small></td>${ADM_DAYS.map(()=>'<td>☕ 30-Min Break</td>').join('')}</tr>`;
+      return `<tr><td><b>${esc(m.display_time)}</b><br><small>${esc(m.slot_kind)} (${esc(m.duration)})</small></td>${ADM_DAYS.map(d=>{const h=(mySchedSlots||[]).find(x=>x.day_of_week===d&&x.time_slot===m.time_slot);return h?`<td><button type="button" style="background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit" data-admsubj="${esc(h.subject)}" data-admdept="${esc(h.department)}" data-admyear="${esc(h.year)}" data-admdiv="${esc(h.division)}" data-admtime="${esc(m.display_time)}"><b>${esc(h.subject)}</b><br><small style="color:var(--board)">${esc(h.department)} ${esc(h.year)}-${esc(h.division)} · Open ↗</small></button></td>`:`<td><span style="color:var(--muted)">Free</span></td>`}).join('')}</tr>`;
+    }).join('');
+    bx.innerHTML=btns+`<div class="tt-table-wrap"><table class="tt-table"><thead><tr><th>Time (07:00 AM Onwards)</th>${ADM_DAYS.map(d=>`<th>${d.slice(0,3)}</th>`).join('')}</tr></thead><tbody>${wRows}</tbody></table></div>`;
+    return;
+  }
+  const rows=ADM_TT_META.map(m=>{
+    if(m.is_break)return `<tr class="brk"><td><b>${esc(m.display_time)}</b></td><td>Break (${esc(m.duration)})</td><td colspan="3">☕ 30-Minute Break / Recess</td></tr>`;
+    const h=(mySchedSlots||[]).find(x=>x.day_of_week===mySchedDay&&x.time_slot===m.time_slot);
+    return `<tr><td><b>${esc(m.display_time)}</b></td><td>${esc(m.slot_kind)} (${esc(m.duration)})</td><td>${h?`<button type="button" style="background:none;border:0;padding:0;text-align:left;cursor:pointer;font:inherit;color:var(--board)" data-admsubj="${esc(h.subject)}" data-admdept="${esc(h.department)}" data-admyear="${esc(h.year)}" data-admdiv="${esc(h.division)}" data-admtime="${esc(m.display_time)}"><b>${esc(h.subject)}</b></button>`:'<span style="color:var(--muted)">Free Period</span>'}</td><td>${h?esc(h.department)+' '+esc(h.year)+' · Div '+esc(h.division):'—'}</td><td><span class="tg ${h?'y':'n'}">${h?esc(h.status):'Free'}</span></td></tr>`;
+  }).join('');
+  bx.innerHTML=btns+`<div class="tt-table-wrap"><table class="tt-table"><thead><tr><th>Time (07:00 AM Onwards)</th><th>Type</th><th>My Subject</th><th>Class / Division</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function myStaffScheduleCard(){
+  return `<section class="card" style="margin-top:20px"><h2>My Personal Teaching Timetable (07:00 AM – 01:30 PM)</h2><p class="sub">Your allotted practicals &amp; lectures across all classes (assigned by your HOD).</p><div id="myStaffScheduleBox">Loading your schedule…</div></section>`;
+}
+function ttCard(t){return`<section class="card"><h2>${t} (07:00 AM Schedule)</h2><p class="sub">Pick a 7 AM template or upload a timetable image — any slot you edit updates the live timetable image automatically for every student.</p><div id="admTtSchedule"></div><label class="drop" id="drop"><input class="sr" id="file" type="file" accept="image/*"><b>Upload a Timetable Image (07:00 AM – 01:30 PM)</b><span>Saves to server for all students in this scope, while slot edits stay live</span></label><div id="tt"></div></section>`;}
+function ttScopeObj(){const p=path();return {department:p[0]||'ALL',year:p[1]||'ALL',division:p[2]||'ALL'};}
+function renderAdmTtSchedule(){
+  const bx=$('#admTtSchedule');if(!bx)return;
+  const sc=ttScopeObj(),p=path();
+  const scopeTitle=p.length===3?`${p[0]} ${p[1]} · Div ${p[2]}`:(p.length===1?p[0]:'College');
+  const tplKey=(admTtImg&&admTtImg.template_key)||'teal-morning';
+  const dynPng=window.ClassMitraTimetable?window.ClassMitraTimetable.renderCanvasPng({
+    slots:admTtSlots,
+    title:`CLASS TIMETABLE — ${scopeTitle} (07:00 AM – 01:30 PM)`,
+    subtitle:`Any edited cell updates this image automatically · Synchronized to Student Dashboard`,
+    templateKey:tplKey,
+    cellMode:'student',
+  }):'';
+  const topControls=`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+    <button type="button" class="tt-day-btn ${admTtView==='edit'?'on':''}" data-admttview="edit">✏️ Editable Table</button>
+    <button type="button" class="tt-day-btn ${admTtView==='image'?'on':''}" data-admttview="image">🖼️ Live Timetable Image</button>
+    ${dynPng?`<a class="btn g sm" style="text-decoration:none" href="${dynPng}" download="Timetable-${esc(scopeTitle.replace(/\W+/g,'-'))}.png">📥 Download PNG</a>`:''}
+    <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.8rem;color:var(--muted)"><b>7 AM Templates:</b>
+      <button type="button" class="btn g sm" data-applytpl="teal-morning">Teal</button>
+      <button type="button" class="btn g sm" data-applytpl="amber-morning">Amber</button>
+      <button type="button" class="btn g sm" data-applytpl="classic-white">White</button>
+    </span>
+  </div>`;
+  if(admTtView==='image'&&dynPng){
+    bx.innerHTML=topControls+`<div style="border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:12px"><img src="${dynPng}" alt="Live Dynamic Timetable" style="display:block;width:100%;height:auto"></div>`;
+    return;
+  }
+  const canEditCell=p.length===3||sc.department!=='ALL';
+  const rows=ADM_TT_META.map(m=>{
+    if(m.is_break)return `<tr class="brk"><td><b>${esc(m.display_time)}</b></td><td>Break (${esc(m.duration)})</td><td colspan="3">☕ 30-Minute Break / Recess</td></tr>`;
+    const hit=(admTtSlots||[]).find(x=>x.day_of_week===admTtDay&&x.time_slot===m.time_slot);
+    return `<tr><td><b>${esc(m.display_time)}</b></td><td>${esc(m.slot_kind)} (${esc(m.duration)})</td><td><b>${hit?esc(hit.subject):'Not allotted'}</b></td><td>${hit?esc(hit.staff_name):'<span style="color:var(--muted)">Pending</span>'}</td><td><button type="button" class="btn g sm" data-editslot="${esc(m.time_slot)}" data-editid="${hit?hit.id:''}" data-editsub="${hit?esc(hit.subject):''}">${hit?'✏️ Edit':'➕ Assign'}</button></td></tr>`;
+  }).join('');
+  bx.innerHTML=topControls+`<div class="tt-days">${ADM_DAYS.map(d=>`<button type="button" class="tt-day-btn ${d===admTtDay?'on':''}" data-admttday="${d}">${d.slice(0,3)}</button>`).join('')}</div>
+  <div class="tt-table-wrap"><table class="tt-table"><thead><tr><th>Time</th><th>Type</th><th>Subject</th><th>Teacher</th><th>Edit</th></tr></thead><tbody>${rows}</tbody></table></div>${!canEditCell?'<p class="sub" style="margin:-6px 0 10px">Tip: Select a Department / Year / Division on the left to edit division-specific slots (or click Edit to quick-assign COMP FE A).</p>':''}`;
+}
+async function loadAdmTtSlots(){
+  const p=path(),q=p.length===3?`?department=${encodeURIComponent(p[0])}&year=${encodeURIComponent(p[1])}&division=${encodeURIComponent(p[2])}`:(p.length===1?`?department=${encodeURIComponent(p[0])}`:'');
+  try{
+    const [sr,ir]=await Promise.all([
+      fetch(API+'/api/manage/admin/timetable-slots'+q,{headers:AH()}),
+      fetch(API+'/api/manage/timetable/image'+q,{headers:AH()}),
+    ]);
+    if(sr.ok)admTtSlots=await sr.json()||[];
+    if(ir.ok)admTtImg=await ir.json();
+    renderAdmTtSchedule();renderServerUploadedTt();
+  }catch(e){renderAdmTtSchedule()}
+}
+function renderServerUploadedTt(){
+  const box=$('#tt');if(!box)return;
+  if(admTtImg&&admTtImg.is_uploaded&&admTtImg.image_url){
+    box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:center"><span><b>Active Timetable Template/Upload:</b> ${esc(admTtImg.original_name)}</span><span><a class="btn g sm" href="${API}${esc(admTtImg.image_url)}" target="_blank" rel="noopener" style="text-decoration:none">Open Image</a> <button type="button" class="btn g sm" id="rmServerTt">Remove</button></span></div><div class="ttbox"><img src="${API}${esc(admTtImg.image_url)}" alt="Uploaded Timetable"></div>`;
+    return;
+  }
+  box.innerHTML='';
+}
+async function tt(){renderAdmTtSchedule();loadAdmTtSlots();if(!staffData.staff_list.length)loadStaffAllocations();}
+async function save(f){
+  if(!f)return;
+  if(!f.type.startsWith('image/'))return toast('Please choose an image file.');
+  if(f.size>8388608)return toast('Image is larger than 8 MB.');
+  const sc=ttScopeObj(),fd=new FormData();
+  fd.append('department',sc.department);fd.append('year',sc.year);fd.append('division',sc.division);fd.append('file',f);
+  const r=await fetch(API+'/api/manage/timetable/image',{method:'POST',headers:AH(),body:fd});
+  if(!r.ok){toast(await detail(r));return}
+  admTtImg=await r.json();toast('Timetable image uploaded for students & staff!');loadAdmTtSlots();
+}
+async function applyBuiltinTpl(tplKey){
+  const sc=ttScopeObj(),fd=new FormData();
+  fd.append('department',sc.department);fd.append('year',sc.year);fd.append('division',sc.division);fd.append('template_key',tplKey);
+  const r=await fetch(API+'/api/manage/timetable/image',{method:'POST',headers:AH(),body:fd});
+  if(!r.ok){toast(await detail(r));return}
+  admTtImg=await r.json();admTtView='image';toast('Applied 7 AM timetable template!');loadAdmTtSlots();
+}
 function calHtml(){const n=now(),y=n.getFullYear(),m=n.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();let o=['S','M','T','W','T','F','S'].map(x=>`<div class="h">${x}</div>`).join('')+'<div></div>'.repeat(first);
 for(let d=1;d<=days;d++){if(new Date(y,m,d).getDay()===0){o+=`<div class="d off">${d}<small>-</small></div>`;continue}if(d>n.getDate()){o+=`<div class="d fut">${d}<small>&nbsp;</small></div>`;continue}
 const t=SUB.map((_,i)=>taken(d,i)),c=t.filter(Boolean).length,av=c?Math.round(t.reduce((a,v,i)=>a+(v?cnt(d,i):0),0)/c):0;o+=`<button class="d ${c===5?'ok':c===0?'no':'part'} ${day===d?'sel':''}" data-d="${d}">${d}<small>${c===5?'&#10003;':c===0?'&#10007;':'&#189;'}</small><small class="c">${c?av+' present':'none'}</small></button>`}
@@ -270,7 +388,7 @@ return`<p class="sub">Issue Activities, Assignments or Messages with optional de
 <h3 style="margin:12px 0 6px;font-size:.96rem">Staff Daily Work &amp; Website Time Spent (${work.length})</h3>
 <div class="scroll" style="padding:8px 12px">${work.length?work.map(w=>`<div class="fr"><div><b>${esc(w.activity_type)}</b> <span class="tg y">⏱️ ${esc(w.duration_display||'0s')}</span><small>${esc(w.activity_detail||'')} · ${esc(w.work_date)} ${esc(w.work_time)} (${esc(w.work_day)}) · Table: <code>${esc(w.table_name)}</code></small></div></div>`).join(''):'<div class="empty">No daily work logged yet.</div>'}</div>`}
 if(tab==='notes'||tab==='act'){const L=d[tab][sub],w=tab==='notes'?'note':'activity';return`<select id="ns" aria-label="Subject">${SUB.map((s,i)=>`<option value="${i}" ${i===sub?'selected':''}>${s}</option>`).join('')}</select><div style="margin-top:8px">${L.map(x=>`<div class="li"><span>${x}</span><span class="tg y">Provided</span></div>`).join('')||'<p class="sub">Nothing provided yet.</p>'}</div><div class="add"><input type="text" id="ni" placeholder="Title of the new ${w}"><button class="btn" data-add="${tab}">Add ${w}</button></div>`}
-if(tab==='pres'){const n=now(),h=n.getHours()+n.getMinutes()/60;return`<p class="sub">Today's lectures and students present.</p>${SUB.map((s,i)=>{const st=h>=SLOT[i][1]?'done':h>=SLOT[i][0]?'live':'next',c=cnt(n.getDate(),i);return`<div class="sj"><div class="sjh"><span>${s} · ${P2(SLOT[i][0])}:00</span><em>${st==='next'?'Upcoming':st==='live'?'Going on · '+c+'/60':'Completed · '+c+'/60'}</em></div>${st==='next'?'':`<div class="meter" style="background:#e3e9e6"><i style="width:${Math.round(c*100/60)}%;background:var(--ok)"></i></div><div class="sjf">${60-c} absent</div>`}</div>`}).join('')}`}
+if(tab==='pres'){const n=now(),h=n.getHours()+n.getMinutes()/60;return`<p class="sub">Today's 07:00 AM – 01:30 PM schedule and students present.</p>${SUB.map((s,i)=>{const st=h>=SLOT[i][1]?'done':h>=SLOT[i][0]?'live':'next',c=cnt(n.getDate(),i),tp=i===0?'Practical (2 hr)':'Lecture (1 hr)';return`<div class="sj"><div class="sjh"><span>${s} · ${tp} · ${fmtHr(SLOT[i][0])} – ${fmtHr(SLOT[i][1])}</span><em>${st==='next'?'Upcoming':st==='live'?'Going on · '+c+'/60':'Completed · '+c+'/60'}</em></div>${st==='next'?'':`<div class="meter" style="background:#e3e9e6"><i style="width:${Math.round(c*100/60)}%;background:var(--ok)"></i></div><div class="sjf">${60-c} absent</div>`}</div>`}).join('')}`}
 if(tab==='prog'){const sy=Math.round(d.sb.reduce((a,x)=>a+x,0)*10/SUB.length);return`<p class="sub">${sy}% of the syllabus is complete.</p>${d.sb.map((x,i)=>`<div class="sj"><div class="sjh"><span>${SUB[i]}</span><em>${x*10}% complete</em></div><div class="tp">${Array.from({length:10},(_,j)=>`<i class="${j<x?'on':''}"></i>`).join('')}</div><div class="sjf">${x} of 10 topics covered</div></div>`).join('')}<div class="stats" style="margin-top:12px"><div class="st"><b>${60-d.rolls.length}</b><span>Submitted</span></div><div class="st bad"><b>${d.rolls.length}</b><span>Defaulters</span></div><div class="st"><b>${Math.round((60-d.rolls.length)*100/60)}%</b><span>Completion</span></div></div><details><summary>Defaulter students (Assignment 2)</summary><div class="rolls">${d.rolls.map(n=>`<span>Roll ${P2(n)}</span>`).join('')}</div><button class="btn sm" id="rem">Send reminder</button></details>`}
 if(tab==='lec')return `<p class="sub">Create interactive PPT + Teacher Video lectures or teach on the Smart TV Board, publish them to Students, and manage saved lecture files.</p><div class="lec-actions"><a class="btn go" href="lecture-studio.html?${lecQs()}">🎬 Open Lecture Studio (PPT &amp; Video)</a><a class="btn" href="smartboard.html?${lecQs()}">📺 Open Smart TV Board</a></div><div id="lecDivStorage">Loading lecture storage…</div>`;
 const f=J('cm_feedback',[]).slice().reverse();return`<p class="sub">Messages students send during a lecture.</p>${f.slice(0,8).map(x=>`<div class="fb"><div><div class="m">${x.msg}</div><small>${x.who||'Student'} · ${x.sub} · ${new Date(x.ts).toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'})}</small></div></div>`).join('')||'<div class="empty">No messages from students yet.</div>'}${f.length?'<button class="btn g sm" id="clr" style="margin-top:10px">Clear messages</button>':''}`}
@@ -280,12 +398,12 @@ function page(){const p=path(),L=p.length,dn=DEPT.find(x=>x[0]===p[0]),yn=YEAR.f
 if(L&&!dn||L>1&&!yn||L>2&&!DIV.includes(p[2])){location.hash='#/';return}
 const qs=lecQs();if($('#topStudioLink'))$('#topStudioLink').href='lecture-studio.html?'+qs;if($('#topBoardLink'))$('#topBoardLink').href='smartboard.html?'+qs;
 const cr=[`<a href="#/">Home</a>`];if(dn)cr.push(`<a href="#/${p[0]}">${dn[1]}</a>`);if(yn)cr.push(`<a href="#/${p[0]}/${p[1]}">${yn[1]}</a>`);if(L>2)cr.push(`<b>Division ${p[2]}</b>`);
-let html=`<div class="crumb">${cr.join(' &rsaquo; ')}</div>${annHtml()}<div class="layout" style="margin-top:20px">`;
+let html=`<div class="crumb">${cr.join(' &rsaquo; ')}</div>${annHtml()}${myStaffScheduleCard()}<div class="layout" style="margin-top:20px">`;
 if(L<3){const items=L===0?DEPT.map(d=>`<a class="opt" href="#/${d[0]}"><div class="bd">${d[0]}</div><div><b>${d[1]}</b><span>4 years · 960 students</span></div></a>`):L===1?YEAR.map(y=>`<a class="opt" href="#/${p[0]}/${y[0]}"><div class="bd">${y[0]}</div><div><b>${y[1]}</b><span>4 divisions · 240 students</span></div></a>`):DIV.map(v=>`<a class="opt" href="#/${p[0]}/${p[1]}/${v}"><div class="bd">${v}</div><div><b>Division ${v}</b><span>60 students</span></div></a>`);
 html+=`<section class="card body"><h2>${L===0?'Departments':L===1?dn[1]:yn[1]+' divisions'}</h2><p class="sub">${L===0?'Pick a department.':L===1?'Pick a year.':'Pick a division.'}</p><div class="opts">${items.join('')}</div></section><div class="col">${ttCard(L===0?'Complete timetable':L===1?dn[0]+' timetable':dn[0]+' '+yn[0]+' timetable')}${lecHubCard()}</div></div>`}
 else html+=`<div class="col">${ttCard('Timetable: '+p[0]+' '+p[1]+' '+p[2])}${filesCard()}${lecHubCard()}</div><div class="col"><section class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h2>Now in ${p[1]} ${p[2]}</h2><select id="demo" aria-label="Demo time"><option value="">Real time</option><option value="run" ${demo==='run'?'selected':''}>Demo: lecture running</option><option value="end" ${demo==='end'?'selected':''}>Demo: lecture completed</option></select></div><div id="now">${nowHtml()}</div></section>
 <section class="card"><h2>Manage ${p[0]} ${p[1]} ${p[2]}</h2><div class="tabs">${[['students','Students & Attendance'],['subs','Submissions'],['staff','Staff & Subjects'],['worklog','Class Tables & Work'],['lec','Lectures'],['notes','Notes'],['act','Activities'],['pres','Presentees'],['prog','Progress'],['msg','Messages']].map(t=>`<button class="tab ${t[0]===tab?'on':''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb">${body()}</div></section><div id="cal">${calHtml()}</div></div></div>`;
-$('#app').innerHTML=html;tt();loadLectureStorage();loadAnnouncements();updateAdminTrail([]);if(L===3)loadFiles();loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations();if(tab==='worklog')loadMyTables()}
+$('#app').innerHTML=html;tt();loadMyStaffSchedule();loadLectureStorage();loadAnnouncements();updateAdminTrail([]);if(L===3)loadFiles();loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations();if(tab==='worklog')loadMyTables()}
 
 /* ---------- Lesson files and the AI teacher ---------- */
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
@@ -383,9 +501,58 @@ if(g('#tclose')){closeTeacher();return}if(g('#tprev')){if(ti>0){ti--;showSec();i
 if(g('#tnext')){if(ti<LS.length-1){ti++;showSec();if(playing)talk()}return}
 if(g('#tplay')){playing=!playing;showSec();if(playing)talk();else stopTalk();return}
 if(x=g('[data-tab]')){tab=x.dataset.tab;q='';$('#tb').innerHTML=body();updateAdminTrail([]);if(tab==='lec')loadLectureStorage();if(tab==='students')loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations();if(tab==='worklog')loadMyTables();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b===x));return}
-if(g('#openAdmEdit')){const p=admProfile||{};$('#apName').value=p.name||'';$('#apPhone').value=p.phone||'';$('#apCity').value=p.city||'';$('#apQual').value=p.qualification||'';$('#apSpec').value=p.specialization||'';$('#apPort').value=p.portfolio_url||'';$('#apBio').value=p.bio||'';$('#admEditModal').hidden=false;return}
+if(g('#logoutTriggerBtn')){$('#logoutConfirmModal').hidden=false;return}
+if(g('#cancelLogoutBtn')||g('#cancelLogoutX')||e.target.id==='logoutConfirmModal'){$('#logoutConfirmModal').hidden=true;return}
+if(g('#confirmLogoutBtn')){localStorage.removeItem('cm_token');localStorage.removeItem('cm_user');location.href='login.html';return}
+if(g('#openAdmProfileBtn')){$('#admProfileModal').hidden=false;$('#openAdmProfileBtn').setAttribute('aria-expanded','true');return}
+if(g('#closeAdmProf')||e.target.id==='admProfileModal'){$('#admProfileModal').hidden=true;$('#openAdmProfileBtn').setAttribute('aria-expanded','false');return}
+if(x=g('[data-admttday]')){admTtDay=x.dataset.admttday;renderAdmTtSchedule();return}
+if(x=g('[data-admttview]')){admTtView=x.dataset.admttview;renderAdmTtSchedule();return}
+if(x=g('[data-applytpl]')){applyBuiltinTpl(x.dataset.applytpl);return}
+if(g('#rmServerTt')){const sc=ttScopeObj();fetch(`${API}/api/manage/timetable/image?department=${encodeURIComponent(sc.department)}&year=${encodeURIComponent(sc.year)}&division=${encodeURIComponent(sc.division)}`,{method:'DELETE',headers:AH()}).then(()=>{toast('Removed timetable image');loadAdmTtSlots()});return}
+if(x=g('[data-editslot]')){const p=path(),dept=p[0]||'COMP',yr=p[1]||'FE',div=p[2]||'A',ts=x.dataset.editslot,sid=x.dataset.editid;editSlotCtx={department:dept,year:yr,division:div,day_of_week:admTtDay,time_slot:ts,slot_id:sid};$('#seMeta').textContent=`${dept} ${yr}-${div} · ${admTtDay} · ${ts} (updates live image immediately)`;$('#seSubject').value=x.dataset.editsub||'';const sl=staffData.staff_list||[];$('#seTeacher').innerHTML=(sl.length?sl:[{id:'',name:(admProfile&&admProfile.name)||'Me (Current Staff)',designation:'Staff'}]).map(u=>`<option value="${u.id}">${esc(u.name)} (${esc(u.designation||'Staff')})</option>`).join('');$('#clearSlotEditBtn').hidden=!sid;$('#slotEditModal').hidden=false;return}
+if(g('#closeSlotEdit')){$('#slotEditModal').hidden=true;return}
+if(g('#saveSlotEditBtn')){if(!editSlotCtx)return;const subj=($('#seSubject').value||'').trim(),tid=+$('#seTeacher').value||null;if(!subj){toast('Enter a subject name.');return}fetch(API+'/api/manage/hod/allot-slot',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({department:editSlotCtx.department,year:editSlotCtx.year,division:editSlotCtx.division,day_of_week:editSlotCtx.day_of_week,time_slot:editSlotCtx.time_slot,subject:subj,staff_admin_id:tid})}).then(async r=>{if(!r.ok){toast(await detail(r));return}$('#slotEditModal').hidden=true;toast('Timetable slot & live image updated!');loadAdmTtSlots();loadMyStaffSchedule()});return}
+if(g('#clearSlotEditBtn')){if(editSlotCtx&&editSlotCtx.slot_id){fetch(API+'/api/manage/hod/allot-slot/'+editSlotCtx.slot_id,{method:'DELETE',headers:AH()}).then(()=>{$('#slotEditModal').hidden=true;toast('Slot cleared');loadAdmTtSlots();loadMyStaffSchedule()})}return}
+if(x=g('[data-myschday]')){mySchedDay=x.dataset.myschday;renderMyStaffSchedule();return}
+let admSubjCtx=null;
+async function openAdmSubjectModal(subj,dept,yr,div,timeTxt){
+  admSubjCtx={subject:subj,department:dept||'COMP',year:yr||'FE',division:div||'A',time:timeTxt||'09:00 AM - 10:00 AM'};
+  $('#admSubjModal').hidden=false;
+  $('#admSubjBody').innerHTML=`<h2>${esc(subj)}</h2><p class="sub">Loading syllabus units, lecture history, student activities &amp; deployed projects…</p>`;
+  const r=await fetch(`${API}/api/manage/subject/overview?subject=${encodeURIComponent(subj)}&department=${encodeURIComponent(admSubjCtx.department)}&year=${encodeURIComponent(admSubjCtx.year)}&division=${encodeURIComponent(admSubjCtx.division)}`,{headers:AH()});
+  if(!r.ok){$('#admSubjBody').innerHTML='<p class="sub">Could not load subject details.</p>';return}
+  const d=await r.json(),tok=encodeURIComponent(localStorage.getItem('cm_token')||'');
+  const sylHtml=(d.syllabus_units||[]).map(u=>`<div class="fr" style="${u.is_completed?'background:#effaf3;border-radius:10px;padding:10px':''}"><div><b>Unit ${u.unit_number}: ${esc(u.unit_title)}</b> <span class="tg ${u.is_completed?'y':'n'}">${u.is_completed?'Complete (Green on Student)':'Pending'}</span><small>${esc(u.subtopics_text||'')}</small></div><button type="button" class="btn ${u.is_completed?'g':'go'} sm" data-togsyl="${u.id}" data-curdone="${u.is_completed?1:0}">${u.is_completed?'Mark Pending':'✓ Mark Unit Complete'}</button></div>`).join('');
+  const logsHtml=(d.lecture_logs||[]).map(l=>`<div class="fr"><div><b>${esc(l.lecture_date)} · ${esc(l.day_of_week)} (${esc(l.time_slot)})</b><small>${esc(l.topic_taught||'Lecture covered')} · Unit ${l.unit_number}</small></div><span class="tg y">👥 ${l.present_count}/${l.total_students} Present</span></div>`).join('')||'<p class="sub">No held lectures logged yet.</p>';
+  const actsHtml=(d.activities||[]).map((a,i)=>`<div style="border:1.5px solid var(--line);border-radius:11px;padding:10px;background:var(--paper)"><b>#${i+1} ${esc(a.item_title)}</b><br><small>${esc(a.student_name)} (Roll ${esc(a.roll_number)})</small><br>${a.file_name?`<a class="btn go sm" style="text-decoration:none;margin-top:6px" href="${API}/api/manage/submissions/${a.id}/download?token=${tok}" download="${esc(a.file_name)}">📥 ${esc(a.file_name)}</a>`:''}</div>`).join('')||'<p class="sub">No student activities uploaded yet.</p>';
+  const projHtml=(d.projects||[]).map(p=>`<div class="fr"><div><b>🚀 ${esc(p.project_title)}</b> <span class="tg y">${esc(p.deploy_status)}</span><small>${esc(p.framework)} · By ${esc(p.owner_name)}</small></div><div class="fa"><a class="btn go sm" style="text-decoration:none" href="${API}${esc(p.live_url)}" target="_blank" rel="noopener">🌐 Live Preview</a>${p.cloud_deploy_url?`<a class="btn g sm" style="text-decoration:none" href="${esc(p.cloud_deploy_url)}" target="_blank" rel="noopener">☁️ Cloud</a>`:''}</div></div>`).join('')||'<p class="sub">No projects deployed for this subject yet.</p>';
+  $('#admSubjBody').innerHTML=`<h2 style="margin-bottom:2px">${esc(d.subject)} (${esc(d.department)} ${esc(d.year)}-${esc(d.division)})</h2>
+  <p class="sub">Log held lectures (shows date/day/timing &amp; present students), toggle Syllabus Units green for students, and inspect Student Activities &amp; Projects.</p>
+  <div style="border:1.5px solid var(--line);border-radius:12px;padding:12px;background:var(--paper);margin-bottom:14px">
+    <h3 style="margin:0 0 8px;font-size:.98rem">Log Held Lecture &amp; Students Present</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <input id="lgDay" type="text" value="${esc(mySchedDay==='WEEK'?'Monday':mySchedDay)}" placeholder="Day (e.g. Monday)" style="max-width:130px">
+      <input id="lgTime" type="text" value="${esc(admSubjCtx.time)}" placeholder="Timing" style="max-width:190px">
+      <input id="lgTopic" type="text" placeholder="Topic taught" style="flex:1;min-width:160px">
+      <input id="lgPres" type="number" value="54" min="0" max="120" title="Present count" style="max-width:85px;padding:9px;border:1.5px solid var(--line);border-radius:9px">
+      <select id="lgUnit">${(d.syllabus_units||[]).map(u=>`<option value="${u.unit_number}">Unit ${u.unit_number}</option>`).join('')}</select>
+      <label style="font-size:.82rem;font-weight:600;display:flex;align-items:center;gap:4px"><input id="lgMarkDone" type="checkbox"> Complete Unit</label>
+      <button type="button" class="btn go sm" id="saveLecLogBtn">Save Lecture Log</button>
+    </div>
+  </div>
+  <h3 style="margin:8px 0 6px;font-size:.98rem">Syllabus Units (${d.completed_units_count}/${d.total_units_count} Green)</h3>${sylHtml}
+  <h3 style="margin:14px 0 6px;font-size:.98rem">Previous Held Lectures</h3>${logsHtml}
+  <h3 style="margin:14px 0 6px;font-size:.98rem">Student Activities (Box Grid)</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px">${actsHtml}</div>
+  <h3 style="margin:14px 0 6px;font-size:.98rem">Deployed Student Projects</h3>${projHtml}`;
+}
+if(g('#closeAdmSubj')){$('#admSubjModal').hidden=true;return}
+if(x=g('[data-admsubj]')){openAdmSubjectModal(x.dataset.admsubj,x.dataset.admdept,x.dataset.admyear,x.dataset.admdiv,x.dataset.admtime);return}
+if(x=g('[data-togsyl]')){const done=x.dataset.curdone!=='1';fetch(API+'/api/manage/subject/syllabus/toggle',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({unit_id:+x.dataset.togsyl,is_completed:done})}).then(()=>{toast(done?'Unit marked Complete (Green)!':'Unit marked Pending');openAdmSubjectModal(admSubjCtx.subject,admSubjCtx.department,admSubjCtx.year,admSubjCtx.division,admSubjCtx.time)});return}
+if(g('#saveLecLogBtn')){fetch(API+'/api/manage/subject/lecture-log',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({subject:admSubjCtx.subject,department:admSubjCtx.department,year:admSubjCtx.year,division:admSubjCtx.division,day_of_week:$('#lgDay').value,time_slot:$('#lgTime').value,topic_taught:$('#lgTopic').value,present_count:+$('#lgPres').value||0,total_students:60,unit_number:+$('#lgUnit').value||1,mark_unit_complete:$('#lgMarkDone').checked})}).then(()=>{toast('Held lecture saved!');openAdmSubjectModal(admSubjCtx.subject,admSubjCtx.department,admSubjCtx.year,admSubjCtx.division,admSubjCtx.time)});return}
+if(g('#openAdmEdit')){$('#admProfileModal').hidden=true;const p=admProfile||{};$('#apName').value=p.name||'';$('#apPhone').value=p.phone||'';$('#apCity').value=p.city||'';$('#apQual').value=p.qualification||'';$('#apSpec').value=p.specialization||'';$('#apPort').value=p.portfolio_url||'';$('#apBio').value=p.bio||'';$('#admEditModal').hidden=false;return}
 if(g('#closeAdmEdit')){$('#admEditModal').hidden=true;return}
-if(g('#saveAdmEditBtn')){fetch(API+'/api/manage/profile',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({full_name:$('#apName').value,phone:$('#apPhone').value,city:$('#apCity').value,qualification:$('#apQual').value,specialization:$('#apSpec').value,portfolio_url:$('#apPort').value,bio:$('#apBio').value})}).then(r=>r.json()).then(d=>{admProfile=d;$('#admEditModal').hidden=true;renderAdminProfile();toast('Profile updated!')});return}
+if(g('#saveAdmEditBtn')){fetch(API+'/api/manage/profile',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({full_name:$('#apName').value,phone:$('#apPhone').value,city:$('#apCity').value,qualification:$('#apQual').value,specialization:$('#apSpec').value,portfolio_url:$('#apPort').value,bio:$('#apBio').value})}).then(r=>r.json()).then(d=>{admProfile=d;$('#admEditModal').hidden=true;$('#admProfileModal').hidden=false;renderAdminProfile();toast('Profile updated!')});return}
 if(g('#instPostBtn')){postStaffInstruction();return}
 if(x=g('[data-attp]')){updateAdminTrail(['Marked +1 Present: '+x.dataset.n]);markAdminAtt(+x.dataset.attp,x.dataset.r,x.dataset.n,1,1);return}
 if(x=g('[data-atta]')){updateAdminTrail(['Marked +1 Absent: '+x.dataset.n]);markAdminAtt(+x.dataset.atta,x.dataset.r,x.dataset.n,0,1);return}
@@ -408,7 +575,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.i
 document.addEventListener('input',e=>{if(e.target.id==='sq'){q=e.target.value;const p=e.target.selectionStart;$('#tb').innerHTML=body();const i=$('#sq');i.focus();i.setSelectionRange(p,p)}});
 document.addEventListener('dragover',e=>{if(e.target.closest('#fdrop')){e.preventDefault();$('#fdrop').classList.add('over')}});document.addEventListener('dragleave',e=>{if(e.target.closest('#fdrop'))$('#fdrop').classList.remove('over')});
 document.addEventListener('drop',e=>{if(e.target.closest('#fdrop')){e.preventDefault();$('#fdrop').classList.remove('over');upFile(e.dataTransfer.files[0])}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tv').hidden)closeTeacher();if(!$('#vv').hidden)closeVideo()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tv').hidden)closeTeacher();if(!$('#vv').hidden)closeVideo();if($('#admProfileModal')&&!$('#admProfileModal').hidden){$('#admProfileModal').hidden=true;if($('#openAdmProfileBtn'))$('#openAdmProfileBtn').setAttribute('aria-expanded','false')}if($('#admEditModal')&&!$('#admEditModal').hidden)$('#admEditModal').hidden=true;if($('#logoutConfirmModal')&&!$('#logoutConfirmModal').hidden)$('#logoutConfirmModal').hidden=true;if($('#slotEditModal')&&!$('#slotEditModal').hidden)$('#slotEditModal').hidden=true;if($('#admSubjModal')&&!$('#admSubjModal').hidden)$('#admSubjModal').hidden=true}});
 document.addEventListener('dragover',e=>{if(e.target.closest('#drop')){e.preventDefault();$('#drop').classList.add('over')}});document.addEventListener('dragleave',e=>{if(e.target.closest('#drop'))$('#drop').classList.remove('over')});
 document.addEventListener('drop',e=>{if(e.target.closest('#drop')){e.preventDefault();$('#drop').classList.remove('over');save(e.dataTransfer.files[0])}});
 window.addEventListener('storage',e=>{if(e.key==='cm_feedback'&&tab==='msg'&&$('#tb')){$('#tb').innerHTML=body();toast('New message from a student')}});

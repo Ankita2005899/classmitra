@@ -357,6 +357,103 @@ class HodSlotAllotment(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
+class TimetableImage(Base):
+    """Uploaded timetable image or template per college + department + year + division."""
+
+    __tablename__ = "timetable_images"
+    __table_args__ = (
+        UniqueConstraint("college", "department", "year", "division", name="uq_timetable_image_scope"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(60))
+    year: Mapped[str] = mapped_column(String(20))
+    division: Mapped[str] = mapped_column(String(10))
+    original_name: Mapped[str] = mapped_column(String(255))
+    stored_name: Mapped[str] = mapped_column(String(120))
+    content_type: Mapped[str] = mapped_column(String(100), default="image/png")
+    is_template: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class SubjectSyllabusUnit(Base):
+    """Per-subject syllabus units (Unit 1..N) that highlight green automatically as completed."""
+
+    __tablename__ = "subject_syllabus_units"
+    __table_args__ = (
+        UniqueConstraint(
+            "college", "department", "year", "division", "subject", "unit_number",
+            name="uq_subject_syllabus_unit",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(60))
+    year: Mapped[str] = mapped_column(String(20))
+    division: Mapped[str] = mapped_column(String(10))
+    subject: Mapped[str] = mapped_column(String(100))
+    unit_number: Mapped[int] = mapped_column(Integer)
+    unit_title: Mapped[str] = mapped_column(String(160))
+    subtopics: Mapped[str] = mapped_column(Text, default="")
+    is_completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    updated_by: Mapped[str] = mapped_column(String(100), default="")
+
+
+class SubjectLectureLog(Base):
+    """History of previous lectures taken for a subject (date, day, timing & student present count)."""
+
+    __tablename__ = "subject_lecture_logs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
+    teacher_name: Mapped[str] = mapped_column(String(100))
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(60))
+    year: Mapped[str] = mapped_column(String(20))
+    division: Mapped[str] = mapped_column(String(10))
+    subject: Mapped[str] = mapped_column(String(100))
+    lecture_date: Mapped[str] = mapped_column(String(20))
+    day_of_week: Mapped[str] = mapped_column(String(20))
+    time_slot: Mapped[str] = mapped_column(String(40))
+    topic_taught: Mapped[str] = mapped_column(String(200), default="")
+    present_count: Mapped[int] = mapped_column(Integer, default=0)
+    total_students: Mapped[int] = mapped_column(Integer, default=60)
+    unit_number: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class SubjectProject(Base):
+    """Free Project Deployer entries (GitHub repo + uploaded code + live preview/cloud deploy URL)."""
+
+    __tablename__ = "subject_projects"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    owner_role: Mapped[str] = mapped_column(String(20), default="student")
+    owner_id: Mapped[int] = mapped_column(Integer)
+    owner_name: Mapped[str] = mapped_column(String(100))
+    roll_or_emp: Mapped[str] = mapped_column(String(30), default="")
+    college: Mapped[str] = mapped_column(String(150))
+    department: Mapped[str] = mapped_column(String(60))
+    year: Mapped[str] = mapped_column(String(20))
+    division: Mapped[str] = mapped_column(String(10))
+    subject: Mapped[str] = mapped_column(String(100))
+    project_title: Mapped[str] = mapped_column(String(160))
+    github_repo_url: Mapped[str] = mapped_column(String(300), default="")
+    branch: Mapped[str] = mapped_column(String(80), default="main")
+    entry_file: Mapped[str] = mapped_column(String(120), default="index.html")
+    framework: Mapped[str] = mapped_column(String(60), default="Static Web")
+    description: Mapped[str] = mapped_column(Text, default="")
+    code_stored_name: Mapped[str] = mapped_column(String(120), default="")
+    code_original_name: Mapped[str] = mapped_column(String(200), default="")
+    cloud_deploy_url: Mapped[str] = mapped_column(String(400), default="")
+    deploy_status: Mapped[str] = mapped_column(String(40), default="Deployed Live")
+    deployed_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
 def get_db():
     db = SessionLocal()
     try:

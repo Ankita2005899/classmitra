@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Log in · ClassMitra</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--paper:#eef1f4;--card:#fff;--ink:#14212b;--muted:#5b6b78;--line:#d5dce2;--board:#1f4d4a;--deep:#163836;--chalk:#f2efe4;--mark:#e8a317;--alert:#c2412d;--ok:#2f7d4f;--r:12px}
+:root{--paper:#eef1f4;--card:#fff;--ink:#14212b;--muted:#5b6b78;--line:#d5dce2;--board:#1f4d4a;--deep:#163836;--chalk:#f2efe4;--mark:#e8a317;--alert:#c2412d;--ok:#2f7d4f;--r:12px;--font:"Inter",system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;grid-template-columns:1fr 1fr;font:400 16px/1.5 "IBM Plex Sans",system-ui,sans-serif;color:var(--ink);background:var(--paper)}
-h1,h2,h3,.brand,.seg button{font-family:"Bricolage Grotesque",sans-serif}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:1fr 1fr;font:400 15.5px/1.5 var(--font);color:var(--ink);background:var(--paper)}
+h1,h2,h3,.brand,.seg button,.go,button,input,select{font-family:var(--font)}
 .left{background:var(--board);color:var(--chalk);padding:48px;display:flex;flex-direction:column;justify-content:center;gap:28px;position:relative;overflow:hidden}
 .left::after{content:"";position:absolute;right:-90px;bottom:-90px;width:300px;height:300px;border-radius:50%;border:2px dashed rgba(242,239,228,.18)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:24px;color:#fff;text-decoration:none}
@@ -39,7 +39,7 @@ input,select{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-
 input:focus,select:focus{outline:none;border-color:var(--board);box-shadow:0 0 0 3px rgba(31,77,74,.15)}
 .bad{border-color:var(--alert)}
 .err{color:var(--alert);font-weight:500;min-height:22px;margin:10px 0 0;font-size:.9rem}
-.go{width:100%;margin-top:6px;padding:13px;border:0;border-radius:10px;background:var(--mark);color:var(--mark-ink,#2a1d00);font:700 17px "Bricolage Grotesque";cursor:pointer;transition:transform .15s,box-shadow .15s}
+.go{width:100%;margin-top:6px;padding:13px;border:0;border-radius:10px;background:var(--mark);color:var(--mark-ink,#2a1d00);font:700 16px var(--font);cursor:pointer;transition:transform .15s,box-shadow .15s}
 .go:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(232,163,23,.4)}
 .sw2{margin:16px 0 0;text-align:center;color:var(--muted);font-size:.92rem}.sw2 button{border:0;background:none;color:var(--board);font:600 inherit;font-family:inherit;cursor:pointer;text-decoration:underline}
 .done{text-align:center;padding:14px 0;animation:rise .5s both}
@@ -141,9 +141,9 @@ function render(){
  if(done==='profile_setup'){
   c.innerHTML=`<p class="who">Step 2 of 2 · Complete your ${role==='student'?'Student':'Staff / HOD'} profile</p>
   <h2 style="margin-bottom:4px">Set up your profile &amp; photo</h2>
-  <p class="sub">Your photo and details will appear permanently on your ${targetDash==='hod.html'?'HOD Dashboard sidebar':'Dashboard'}.</p>
+  <p class="sub">Your photo and details will open whenever you click <b>Profile</b> on your ${targetDash==='hod.html'?'HOD Dashboard':'Dashboard'}.</p>
   <div style="display:flex;gap:14px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
-    <div id="pfPrev" style="width:76px;height:76px;border-radius:16px;border:2.5px solid var(--mark);background:var(--paper);display:grid;place-items:center;overflow:hidden;font:800 1.6rem 'Bricolage Grotesque';color:var(--board)">${(who||'U').slice(0,2).toUpperCase()}</div>
+    <div id="pfPrev" style="width:76px;height:76px;border-radius:16px;border:2.5px solid var(--mark);background:var(--paper);display:grid;place-items:center;overflow:hidden;font:800 1.5rem var(--font);color:var(--board)">${(who||'U').slice(0,2).toUpperCase()}</div>
     <label class="sbtn" style="width:auto;padding:9px 14px;cursor:pointer">📷 Upload Profile Photo<input type="file" id="pfPhoto" accept="image/*" style="display:none"></label>
   </div>
   <div class="fields">

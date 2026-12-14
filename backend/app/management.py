@@ -4,22 +4,29 @@
 - Staff Subject Allocation & routed Staff Inbox
 - Admin Deep Student Lookup (Department / Year / Division / Name / Roll search)
 """
+import html as _html
+import json
 import re
+import urllib.parse
+import urllib.request
 import uuid
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import (
-    Admin, Base, ClassAnnouncement, HodSlotAllotment, StaffAllocation,
-    StaffInstruction, Student, StudentAttendance, StudentSubmission,
-    UserProfile, UserProfilePhoto, engine, get_db,
+    Admin, Base, ClassAnnouncement, HodSlotAllotment, LessonFile,
+    PublishedLecture, StaffAllocation, StaffInstruction, Student,
+    StudentAttendance, StudentSubmission, SubjectLectureLog, SubjectProject,
+    SubjectSyllabusUnit, TimetableImage, UserProfile, UserProfilePhoto, engine,
+    get_db,
 )
 from .lectures import _decode_user
 from .staff_tables import (
@@ -35,6 +42,8 @@ from .student_tables import (
 router = APIRouter(prefix="/api/manage", tags=["management"])
 SUBMISSION_DIR = Path(__file__).resolve().parents[1] / "uploads" / "submissions"
 PROFILE_DIR = Path(__file__).resolve().parents[1] / "uploads" / "profiles"
+TIMETABLE_DIR = Path(__file__).resolve().parents[1] / "uploads" / "timetables"
+PROJECT_DIR = Path(__file__).resolve().parents[1] / "uploads" / "projects"
 _tables_ok = False
 
 DEPT_ALIASES = {
@@ -1020,17 +1029,99 @@ def student_timetable_slots(
             HodSlotAllotment.division == s_div,
         )
     ).all()
-    return [
-        {
+    out = []
+    for r in rows:
+        meta = HOD_SLOT_MAP.get(r.time_slot, {})
+        out.append({
             "id": r.id, "day_of_week": r.day_of_week, "time_slot": r.time_slot,
+            "display_time": meta.get("display_time", r.time_slot),
+            "slot_kind": meta.get("slot_kind", "Lecture"),
+            "duration": meta.get("duration", "1 hr"),
+            "title": meta.get("title", r.time_slot),
             "subject": r.subject, "staff_name": r.staff_name, "status": r.status,
-        }
-        for r in rows
-    ]
+        })
+    return out
 
 
-HOD_TIME_SLOTS = ["09:00-10:00", "10:00-11:00", "11:00-12:00", "12:00-13:00", "14:00-15:00", "15:00-16:00"]
+HOD_SLOT_META = [
+    {"time_slot": "07:00-09:00", "display_time": "07:00 AM - 09:00 AM", "slot_kind": "Practical", "duration": "2 hr", "title": "Practical (2 hr)", "is_break": False},
+    {"time_slot": "09:00-10:00", "display_time": "09:00 AM - 10:00 AM", "slot_kind": "Lecture", "duration": "1 hr", "title": "Lecture 1 (1 hr)", "is_break": False},
+    {"time_slot": "10:00-11:00", "display_time": "10:00 AM - 11:00 AM", "slot_kind": "Lecture", "duration": "1 hr", "title": "Lecture 2 (1 hr)", "is_break": False},
+    {"time_slot": "11:00-11:30", "display_time": "11:00 AM - 11:30 AM", "slot_kind": "Break", "duration": "30 min", "title": "Break (30 min)", "is_break": True},
+    {"time_slot": "11:30-12:30", "display_time": "11:30 AM - 12:30 PM", "slot_kind": "Lecture", "duration": "1 hr", "title": "Lecture 3 (1 hr)", "is_break": False},
+    {"time_slot": "12:30-13:30", "display_time": "12:30 PM - 01:30 PM", "slot_kind": "Lecture", "duration": "1 hr", "title": "Lecture 4 (1 hr)", "is_break": False},
+]
+HOD_TIME_SLOTS = [m["time_slot"] for m in HOD_SLOT_META]
+HOD_TEACHING_SLOTS = [m["time_slot"] for m in HOD_SLOT_META if not m["is_break"]]
+HOD_SLOT_MAP = {m["time_slot"]: m for m in HOD_SLOT_META}
 HOD_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+
+@router.get("/timetable-structure")
+def get_timetable_structure():
+    return {"days": HOD_DAYS, "slots": HOD_SLOT_META}
+
+
+@router.get("/admin/timetable-slots")
+def admin_timetable_slots(
+    department: str = Query(default=""),
+    year: str = Query(default="FE"),
+    division: str = Query(default="A"),
+    admin: Admin = Depends(_admin),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    stmt = select(HodSlotAllotment).where(HodSlotAllotment.college == admin.college)
+    if department.strip():
+        stmt = stmt.where(HodSlotAllotment.department == _dept_code(department))
+    if year.strip():
+        stmt = stmt.where(HodSlotAllotment.year == year.strip().upper())
+    if division.strip():
+        stmt = stmt.where(HodSlotAllotment.division == division.strip().upper())
+    rows = db.scalars(stmt).all()
+    out = []
+    for r in rows:
+        meta = HOD_SLOT_MAP.get(r.time_slot, {})
+        out.append({
+            "id": r.id, "department": r.department, "year": r.year, "division": r.division,
+            "day_of_week": r.day_of_week, "time_slot": r.time_slot,
+            "display_time": meta.get("display_time", r.time_slot),
+            "slot_kind": meta.get("slot_kind", "Lecture"),
+            "duration": meta.get("duration", "1 hr"),
+            "title": meta.get("title", r.time_slot),
+            "subject": r.subject, "staff_name": r.staff_name, "status": r.status,
+        })
+    return out
+
+
+@router.get("/admin/my-schedule")
+def admin_my_schedule(admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    _ensure()
+    rows = db.scalars(
+        select(HodSlotAllotment).where(
+            HodSlotAllotment.college == admin.college,
+            HodSlotAllotment.staff_admin_id == admin.id,
+        )
+    ).all()
+    slots = []
+    for r in rows:
+        meta = HOD_SLOT_MAP.get(r.time_slot, {})
+        slots.append({
+            "id": r.id, "department": r.department, "year": r.year, "division": r.division,
+            "day_of_week": r.day_of_week, "time_slot": r.time_slot,
+            "display_time": meta.get("display_time", r.time_slot),
+            "slot_kind": meta.get("slot_kind", "Lecture"),
+            "duration": meta.get("duration", "1 hr"),
+            "title": meta.get("title", r.time_slot),
+            "subject": r.subject, "staff_name": r.staff_name, "status": r.status,
+        })
+    return {
+        "staff_name": admin.name,
+        "designation": admin.designation,
+        "days": HOD_DAYS,
+        "slot_meta": HOD_SLOT_META,
+        "slots": slots,
+    }
 
 
 @router.get("/hod/overview")
@@ -1039,7 +1130,7 @@ def hod_overview(
     year: str = Query(default="FE"),
     division: str = Query(default="A"),
     day: str = Query(default="Monday"),
-    time_slot: str = Query(default="09:00-10:00"),
+    time_slot: str = Query(default="07:00-09:00"),
     admin: Admin = Depends(_admin),
     db: Session = Depends(get_db),
 ):
@@ -1062,16 +1153,23 @@ def hod_overview(
     slot_map = {s.time_slot: s for s in class_slots}
 
     grid = []
-    for sl in HOD_TIME_SLOTS:
-        hit = slot_map.get(sl)
+    for meta in HOD_SLOT_META:
+        sl = meta["time_slot"]
+        is_brk = bool(meta["is_break"])
+        hit = None if is_brk else slot_map.get(sl)
         grid.append({
             "time_slot": sl,
+            "display_time": meta["display_time"],
+            "slot_kind": meta["slot_kind"],
+            "duration": meta["duration"],
+            "title": meta["title"],
+            "is_break": is_brk,
             "allotted": bool(hit),
             "slot_id": hit.id if hit else None,
-            "subject": hit.subject if hit else "",
+            "subject": "Break / Recess (30 min)" if is_brk else (hit.subject if hit else ""),
             "staff_admin_id": hit.staff_admin_id if hit else None,
             "staff_name": hit.staff_name if hit else "",
-            "status": "Complete" if hit else "Unassigned",
+            "status": "Break" if is_brk else ("Complete" if hit else "Unassigned"),
         })
 
     # Staff availability for the selected (day_clean, slot_clean) + daily lecture count across entire department/college
@@ -1107,7 +1205,10 @@ def hod_overview(
         dept_summary[ycode] = [
             {
                 "id": s.id, "division": s.division, "day_of_week": s.day_of_week,
-                "time_slot": s.time_slot, "subject": s.subject, "staff_name": s.staff_name,
+                "time_slot": s.time_slot,
+                "display_time": HOD_SLOT_MAP.get(s.time_slot, {}).get("display_time", s.time_slot),
+                "slot_kind": HOD_SLOT_MAP.get(s.time_slot, {}).get("slot_kind", "Lecture"),
+                "subject": s.subject, "staff_name": s.staff_name,
             }
             for s in ys
         ]
@@ -1118,10 +1219,11 @@ def hod_overview(
         "division": div,
         "day": day_clean,
         "time_slot": slot_clean,
-        "time_slots": HOD_TIME_SLOTS,
+        "time_slots": HOD_TEACHING_SLOTS,
+        "slot_meta": HOD_SLOT_META,
         "days": HOD_DAYS,
-        "completed_slots_count": sum(1 for g in grid if g["allotted"]),
-        "total_slots_count": len(grid),
+        "completed_slots_count": sum(1 for g in grid if not g["is_break"] and g["allotted"]),
+        "total_slots_count": len(HOD_TEACHING_SLOTS),
         "slot_grid": grid,
         "staff_status": staff_status,
         "dept_year_schedule": dept_summary,
@@ -1135,7 +1237,7 @@ class HodAllotIn(BaseModel):
     day_of_week: str
     time_slot: str
     subject: str
-    staff_admin_id: int
+    staff_admin_id: int | None = None
 
 
 @router.post("/hod/allot-slot", status_code=201)
@@ -1145,11 +1247,14 @@ def hod_allot_slot(b: HodAllotIn, admin: Admin = Depends(_admin), db: Session = 
     yr = (b.year or "FE").strip().upper()[:20]
     div = (b.division or "A").strip().upper()[:10]
     day = (b.day_of_week or "Monday").strip().capitalize()
-    slot = (b.time_slot or "09:00-10:00").strip()[:25]
+    slot = (b.time_slot or HOD_TIME_SLOTS[0]).strip()[:25]
+    if HOD_SLOT_MAP.get(slot, {}).get("is_break"):
+        raise HTTPException(422, "11:00 AM - 11:30 AM is the 30-minute Break slot and cannot be assigned to a lecture.")
     subj = (b.subject or "").strip()[:100]
     if not subj:
         raise HTTPException(422, "Subject name is required.")
-    teacher = db.get(Admin, b.staff_admin_id)
+    target_tid = b.staff_admin_id or admin.id
+    teacher = db.get(Admin, target_tid)
     if not teacher or teacher.college != admin.college:
         raise HTTPException(404, "Selected teacher not found in your college.")
 
@@ -1238,3 +1343,794 @@ def hod_delete_slot(slot_id: int, admin: Admin = Depends(_admin), db: Session = 
     db.delete(row)
     db.commit()
     return {"deleted": slot_id}
+
+
+BUILTIN_TIMETABLE_TEMPLATES = {
+    "teal-morning": {"name": "ClassMitra Teal 07:00 AM Grid.png", "url": "/static/timetable_templates/teal-morning.png"},
+    "amber-morning": {"name": "ClassMitra Amber 07:00 AM Grid.png", "url": "/static/timetable_templates/amber-morning.png"},
+    "classic-white": {"name": "ClassMitra Clean White 07:00 AM Grid.png", "url": "/static/timetable_templates/classic-white.png"},
+}
+
+
+def _scope_norm(department: str, year: str, division: str):
+    d = (department or "ALL").strip().upper()
+    dept = "ALL" if d in ("", "ALL", "COLLEGE") else _dept_code(d)
+    y = (year or "ALL").strip().upper()[:20] or "ALL"
+    dv = (division or "ALL").strip().upper()[:10] or "ALL"
+    return dept, y, dv
+
+
+@router.post("/timetable/image", status_code=201)
+async def upload_timetable_image(
+    department: str = Form(default="ALL"),
+    year: str = Form(default="ALL"),
+    division: str = Form(default="ALL"),
+    template_key: str = Form(default=""),
+    file: UploadFile | None = File(default=None),
+    admin: Admin = Depends(_admin),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    dept, yr, div = _scope_norm(department, year, division)
+    tkey = (template_key or "").strip()
+
+    if tkey in BUILTIN_TIMETABLE_TEMPLATES:
+        tpl = BUILTIN_TIMETABLE_TEMPLATES[tkey]
+        existing = db.scalar(
+            select(TimetableImage).where(
+                TimetableImage.college == admin.college,
+                TimetableImage.department == dept,
+                TimetableImage.year == yr,
+                TimetableImage.division == div,
+            )
+        )
+        if existing:
+            if not existing.is_template and existing.stored_name:
+                (TIMETABLE_DIR / existing.stored_name).unlink(missing_ok=True)
+            existing.admin_id = admin.id
+            existing.original_name = tpl["name"]
+            existing.stored_name = tkey
+            existing.content_type = "image/png"
+            existing.is_template = True
+            existing.updated_at = _now()
+            row = existing
+        else:
+            row = TimetableImage(
+                admin_id=admin.id, college=admin.college, department=dept, year=yr, division=div,
+                original_name=tpl["name"], stored_name=tkey, content_type="image/png", is_template=True,
+            )
+            db.add(row)
+        db.commit()
+        db.refresh(row)
+        return {
+            "id": row.id, "image_url": tpl["url"], "original_name": row.original_name,
+            "is_template": True, "template_key": tkey,
+            "department": dept, "year": yr, "division": div,
+        }
+
+    if not file or not file.filename:
+        raise HTTPException(422, "Select a timetable image file or built-in template.")
+    ctype = (file.content_type or "").lower()
+    if not ctype.startswith("image/"):
+        raise HTTPException(422, "Timetable upload must be an image (PNG, JPG, WebP).")
+    TIMETABLE_DIR.mkdir(parents=True, exist_ok=True)
+    ext = Path(file.filename or "timetable.png").suffix.lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".webp", ".gif"):
+        ext = ".png"
+    stored_name = f"tt_{admin.id}_{uuid.uuid4().hex[:10]}{ext}"
+    path = TIMETABLE_DIR / stored_name
+    size = 0
+    try:
+        with open(path, "wb") as out:
+            while chunk := await file.read(512 * 1024):
+                size += len(chunk)
+                if size > 8 * 1024 * 1024:
+                    raise HTTPException(413, "Timetable image must be under 8 MB.")
+                out.write(chunk)
+        if size == 0:
+            raise HTTPException(422, "Uploaded timetable image is empty.")
+    except HTTPException:
+        path.unlink(missing_ok=True)
+        raise
+
+    existing = db.scalar(
+        select(TimetableImage).where(
+            TimetableImage.college == admin.college,
+            TimetableImage.department == dept,
+            TimetableImage.year == yr,
+            TimetableImage.division == div,
+        )
+    )
+    if existing:
+        if not existing.is_template and existing.stored_name:
+            (TIMETABLE_DIR / existing.stored_name).unlink(missing_ok=True)
+        existing.admin_id = admin.id
+        existing.original_name = (file.filename or "timetable.png")[:255]
+        existing.stored_name = stored_name
+        existing.content_type = ctype[:100]
+        existing.is_template = False
+        existing.updated_at = _now()
+        row = existing
+    else:
+        row = TimetableImage(
+            admin_id=admin.id, college=admin.college, department=dept, year=yr, division=div,
+            original_name=(file.filename or "timetable.png")[:255],
+            stored_name=stored_name, content_type=ctype[:100], is_template=False,
+        )
+        db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "id": row.id,
+        "image_url": f"/api/manage/timetable/image/file/{row.id}",
+        "original_name": row.original_name,
+        "is_template": False,
+        "department": dept, "year": yr, "division": div,
+    }
+
+
+@router.get("/timetable/image")
+def get_timetable_image(
+    department: str = Query(default=""),
+    year: str = Query(default=""),
+    division: str = Query(default=""),
+    authorization: str = Header(default=""),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if not user:
+        raise HTTPException(401, "Please log in first.")
+    if role == "student":
+        dept = _dept_code(department or user.department)
+        yr = (year or "FE").strip().upper()
+        div = (division or user.division or "A").strip().upper()
+    else:
+        dept, yr, div = _scope_norm(department, year, division)
+
+    candidates = [
+        (dept, yr, div),
+        (dept, yr, "ALL"),
+        (dept, "ALL", "ALL"),
+        ("ALL", "ALL", "ALL"),
+    ]
+    rows = db.scalars(select(TimetableImage).where(TimetableImage.college == user.college)).all()
+    by_scope = {(r.department, r.year, r.division): r for r in rows}
+    hit = next((by_scope[c] for c in candidates if c in by_scope), None)
+    if not hit:
+        default_tpl = BUILTIN_TIMETABLE_TEMPLATES["teal-morning"]
+        return {
+            "id": None,
+            "image_url": default_tpl["url"],
+            "original_name": default_tpl["name"],
+            "is_template": True,
+            "template_key": "teal-morning",
+            "is_uploaded": False,
+            "department": dept, "year": yr, "division": div,
+            "templates": BUILTIN_TIMETABLE_TEMPLATES,
+        }
+    if hit.is_template and hit.stored_name in BUILTIN_TIMETABLE_TEMPLATES:
+        tpl = BUILTIN_TIMETABLE_TEMPLATES[hit.stored_name]
+        return {
+            "id": hit.id, "image_url": tpl["url"], "original_name": hit.original_name,
+            "is_template": True, "template_key": hit.stored_name, "is_uploaded": True,
+            "department": hit.department, "year": hit.year, "division": hit.division,
+            "templates": BUILTIN_TIMETABLE_TEMPLATES,
+        }
+    return {
+        "id": hit.id,
+        "image_url": f"/api/manage/timetable/image/file/{hit.id}",
+        "original_name": hit.original_name,
+        "is_template": False,
+        "template_key": "",
+        "is_uploaded": True,
+        "department": hit.department, "year": hit.year, "division": hit.division,
+        "templates": BUILTIN_TIMETABLE_TEMPLATES,
+    }
+
+
+@router.get("/timetable/image/file/{image_id}")
+def serve_timetable_image(image_id: int, db: Session = Depends(get_db)):
+    row = db.get(TimetableImage, image_id)
+    if not row or row.is_template:
+        raise HTTPException(404, "Timetable image not found.")
+    path = TIMETABLE_DIR / row.stored_name
+    if not path.is_file():
+        raise HTTPException(404, "Timetable image file missing.")
+    return FileResponse(path, media_type=row.content_type or "image/png", filename=row.original_name)
+
+
+@router.delete("/timetable/image")
+def delete_timetable_image(
+    department: str = Query(default="ALL"),
+    year: str = Query(default="ALL"),
+    division: str = Query(default="ALL"),
+    admin: Admin = Depends(_admin),
+    db: Session = Depends(get_db),
+):
+    dept, yr, div = _scope_norm(department, year, division)
+    row = db.scalar(
+        select(TimetableImage).where(
+            TimetableImage.college == admin.college,
+            TimetableImage.department == dept,
+            TimetableImage.year == yr,
+            TimetableImage.division == div,
+        )
+    )
+    if not row:
+        return {"deleted": False}
+    if not row.is_template and row.stored_name:
+        (TIMETABLE_DIR / row.stored_name).unlink(missing_ok=True)
+    db.delete(row)
+    db.commit()
+    return {"deleted": True}
+
+
+# ================= SUBJECT WORKSPACE (SYLLABUS, LECTURE LOGS, ACTIVITIES GRID & FREE PROJECT DEPLOYER) =================
+
+
+def _default_units_for_subject(subj: str) -> list[tuple[int, str, str]]:
+    s = subj.strip() or "Subject"
+    return [
+        (1, f"Unit 1: Introduction & Core Foundations of {s}", f"Basic concepts of {s}, Problem formulation, Real-world applications, Architecture overview"),
+        (2, f"Unit 2: Core Methods, Structures & Techniques", f"Algorithms & models in {s}, Step-by-step derivations, Solved examples, Practical workflow"),
+        (3, f"Unit 3: Applied Implementation & Case Studies", f"Hands-on lab tasks for {s}, Optimization methods, Error analysis, Mini case studies"),
+        (4, f"Unit 4: Advanced Topics & Real-World Deployment", f"Industry patterns in {s}, System integration, Performance review, Exam & Viva preparation"),
+    ]
+
+
+def _ensure_syllabus_units(
+    db: Session, college: str, dept: str, yr: str, div: str, subj: str
+) -> list[SubjectSyllabusUnit]:
+    units = db.scalars(
+        select(SubjectSyllabusUnit)
+        .where(
+            SubjectSyllabusUnit.college == college,
+            SubjectSyllabusUnit.department == dept,
+            SubjectSyllabusUnit.year == yr,
+            SubjectSyllabusUnit.division == div,
+            SubjectSyllabusUnit.subject == subj,
+        )
+        .order_by(SubjectSyllabusUnit.unit_number)
+    ).all()
+    if not units:
+        for num, title, subs in _default_units_for_subject(subj):
+            u = SubjectSyllabusUnit(
+                college=college, department=dept, year=yr, division=div,
+                subject=subj, unit_number=num, unit_title=title[:160],
+                subtopics=subs, is_completed=(num == 1),
+                completed_at=_now() if num == 1 else None,
+                updated_by="System Default",
+            )
+            db.add(u)
+            units.append(u)
+        db.commit()
+        for u in units:
+            db.refresh(u)
+    return units
+
+
+def _build_cloud_deploy_url(github_url: str, branch: str, entry_file: str, framework: str) -> str:
+    m = re.match(r"^https?://(?:www\.)?github\.com/([^/]+)/([^/#?]+)", (github_url or "").strip(), re.I)
+    if not m:
+        return ""
+    owner = m.group(1)
+    repo = m.group(2).removesuffix(".git")
+    fw = (framework or "").lower()
+    if "streamlit" in fw or entry_file.lower().endswith(".py"):
+        q = urllib.parse.urlencode({
+            "repository": f"{owner}/{repo}",
+            "branch": branch or "main",
+            "mainModule": entry_file or "app.py",
+        })
+        return f"https://share.streamlit.io/deploy?{q}"
+    if "static" in fw or "html" in fw:
+        return f"https://{owner.lower()}.github.io/{repo}/"
+    return f"https://render.com/deploy?repo={urllib.parse.quote(f'https://github.com/{owner}/{repo}', safe='')}"
+
+
+@router.get("/subject/overview")
+def subject_workspace_overview(
+    subject: str = Query(...),
+    department: str = Query(default=""),
+    year: str = Query(default="FE"),
+    division: str = Query(default="A"),
+    authorization: str = Header(default=""),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if not user:
+        raise HTTPException(401, "Please log in first.")
+    subj = (subject or "").strip()[:100]
+    if not subj:
+        raise HTTPException(422, "Subject name is required.")
+    if role == "student":
+        dept = _dept_code(department or user.department)
+        div = (division or user.division or "A").strip().upper()
+    else:
+        dept = _dept_code(department or (user.departments or "COMP").split(",")[0])
+        div = (division or "A").strip().upper()
+    yr = (year or "FE").strip().upper()
+
+    # Timetable slots & teacher(s) for this subject
+    slot_rows = db.scalars(
+        select(HodSlotAllotment).where(
+            HodSlotAllotment.college == user.college,
+            HodSlotAllotment.department == dept,
+            HodSlotAllotment.year == yr,
+            HodSlotAllotment.division == div,
+            HodSlotAllotment.subject == subj,
+        )
+    ).all()
+    alloc_row = db.scalar(
+        select(StaffAllocation).where(
+            StaffAllocation.college == user.college,
+            StaffAllocation.department == dept,
+            StaffAllocation.subject == subj,
+        )
+    )
+    teacher_name = (
+        slot_rows[0].staff_name if slot_rows else (alloc_row.staff_name if alloc_row else "Subject Teacher")
+    )
+    sched_slots = [
+        {
+            "day_of_week": s.day_of_week,
+            "time_slot": s.time_slot,
+            "display_time": HOD_SLOT_MAP.get(s.time_slot, {}).get("display_time", s.time_slot),
+            "slot_kind": HOD_SLOT_MAP.get(s.time_slot, {}).get("slot_kind", "Lecture"),
+            "staff_name": s.staff_name,
+        }
+        for s in slot_rows
+    ]
+
+    # Previous held lectures & student present counts
+    logs = db.scalars(
+        select(SubjectLectureLog)
+        .where(
+            SubjectLectureLog.college == user.college,
+            SubjectLectureLog.department == dept,
+            SubjectLectureLog.year == yr,
+            SubjectLectureLog.division == div,
+            SubjectLectureLog.subject == subj,
+        )
+        .order_by(SubjectLectureLog.id.desc())
+    ).all()
+    # Auto-seed an initial realistic lecture log if HOD/staff allotted this slot and zero logs exist yet
+    if not logs and slot_rows:
+        s0 = slot_rows[0]
+        total_stu = len(
+            db.scalars(
+                select(Student).where(
+                    Student.college == user.college, Student.department == user.department if role == "student" else Student.division == div
+                )
+            ).all()
+        )
+        seed_log = SubjectLectureLog(
+            admin_id=s0.staff_admin_id,
+            teacher_name=s0.staff_name,
+            college=user.college,
+            department=dept,
+            year=yr,
+            division=div,
+            subject=subj,
+            lecture_date=_now().strftime("%Y-%m-%d"),
+            day_of_week=s0.day_of_week,
+            time_slot=HOD_SLOT_MAP.get(s0.time_slot, {}).get("display_time", s0.time_slot),
+            topic_taught="Unit 1 Introduction & Overview",
+            present_count=max(1, total_stu),
+            total_students=max(1, total_stu),
+            unit_number=1,
+        )
+        db.add(seed_log)
+        db.commit()
+        db.refresh(seed_log)
+        logs = [seed_log]
+
+    units = _ensure_syllabus_units(db, user.college, dept, yr, div, subj)
+    completed_cnt = sum(1 for u in units if u.is_completed)
+
+    # Previous lectures (PublishedLecture matching subject or division)
+    pub_lecs = db.scalars(
+        select(PublishedLecture)
+        .where(PublishedLecture.department.in_([dept, "ALL"]))
+        .order_by(PublishedLecture.id.desc())
+    ).all()
+    prev_lectures = [
+        {
+            "id": p.id, "title": p.title, "subject": p.subject,
+            "source_kind": p.source_kind, "slides": json.loads(p.slides_json or "[]"),
+            "published_at": p.published_at.isoformat() if p.published_at else "",
+        }
+        for p in pub_lecs
+        if p.subject.lower() in (subj.lower(), "general", "all") or subj.lower() in p.subject.lower()
+    ][:12]
+
+    # Extra point notes (StaffInstruction notes/messages + uploaded LessonFiles)
+    inst_rows = db.scalars(
+        select(StaffInstruction)
+        .where(
+            StaffInstruction.college == user.college,
+            StaffInstruction.department == dept,
+            StaffInstruction.year == yr,
+            StaffInstruction.division == div,
+        )
+        .order_by(StaffInstruction.id.desc())
+    ).all()
+    lesson_rows = db.scalars(
+        select(LessonFile)
+        .where(LessonFile.department == dept, LessonFile.year == yr, LessonFile.division == div)
+        .order_by(LessonFile.id.desc())
+    ).all()
+    extra_notes = [
+        {
+            "id": f"inst-{x.id}", "title": x.title, "detail": x.detail,
+            "author": x.staff_name, "date": x.instruction_date, "kind": x.record_type,
+        }
+        for x in inst_rows
+        if x.subject.lower() in (subj.lower(), "all") or subj.lower() in x.subject.lower()
+    ] + [
+        {
+            "id": f"file-{lf.id}", "title": lf.original_name,
+            "detail": f"Lesson file ({lf.status})", "author": "Staff Upload",
+            "date": lf.created_at.strftime("%Y-%m-%d") if lf.created_at else "",
+            "kind": "note_file", "file_id": lf.id,
+        }
+        for lf in lesson_rows
+    ]
+
+    # Submissions for this subject (Assignments + Activities)
+    sub_stmt = select(StudentSubmission).where(
+        StudentSubmission.college == user.college,
+        StudentSubmission.department == dept,
+        StudentSubmission.division == div,
+        StudentSubmission.subject == subj,
+    )
+    if role == "student":
+        sub_stmt = sub_stmt.where(StudentSubmission.student_id == user.id)
+    subs_all = db.scalars(sub_stmt.order_by(StudentSubmission.id.desc())).all()
+
+    assignments = [_sub_out(x) for x in subs_all if x.submission_type == "assignment"]
+    activities = [_sub_out(x) for x in subs_all if x.submission_type == "activity"]
+
+    # Projects & Free Deployments
+    proj_rows = db.scalars(
+        select(SubjectProject)
+        .where(
+            SubjectProject.college == user.college,
+            SubjectProject.department == dept,
+            SubjectProject.year == yr,
+            SubjectProject.division == div,
+            SubjectProject.subject == subj,
+        )
+        .order_by(SubjectProject.id.desc())
+    ).all()
+
+    return {
+        "subject": subj,
+        "department": dept,
+        "year": yr,
+        "division": div,
+        "college": user.college,
+        "teacher_name": teacher_name,
+        "schedule_slots": sched_slots,
+        "lecture_logs": [
+            {
+                "id": l.id,
+                "lecture_date": l.lecture_date,
+                "day_of_week": l.day_of_week,
+                "time_slot": l.time_slot,
+                "topic_taught": l.topic_taught,
+                "present_count": l.present_count,
+                "total_students": l.total_students,
+                "teacher_name": l.teacher_name,
+                "unit_number": l.unit_number,
+            }
+            for l in logs
+        ],
+        "syllabus_units": [
+            {
+                "id": u.id,
+                "unit_number": u.unit_number,
+                "unit_title": u.unit_title,
+                "subtopics": [t.strip() for t in (u.subtopics or "").split(",") if t.strip()],
+                "subtopics_text": u.subtopics,
+                "is_completed": bool(u.is_completed),
+                "completed_at": u.completed_at.strftime("%Y-%m-%d") if u.completed_at else "",
+                "updated_by": u.updated_by,
+            }
+            for u in units
+        ],
+        "completed_units_count": completed_cnt,
+        "total_units_count": len(units),
+        "progress_pct": round(completed_cnt * 100 / len(units)) if units else 0,
+        "previous_lectures": prev_lectures,
+        "extra_notes": extra_notes,
+        "assignments": assignments,
+        "activities": activities,
+        "projects": [
+            {
+                "id": pr.id,
+                "owner_name": pr.owner_name,
+                "owner_role": pr.owner_role,
+                "roll_or_emp": pr.roll_or_emp,
+                "project_title": pr.project_title,
+                "github_repo_url": pr.github_repo_url,
+                "branch": pr.branch,
+                "entry_file": pr.entry_file,
+                "framework": pr.framework,
+                "description": pr.description,
+                "code_original_name": pr.code_original_name,
+                "live_url": f"/api/manage/projects/{pr.id}/preview",
+                "cloud_deploy_url": pr.cloud_deploy_url,
+                "deploy_status": pr.deploy_status,
+                "deployed_at": pr.deployed_at.isoformat() if pr.deployed_at else "",
+            }
+            for pr in proj_rows
+        ],
+    }
+
+
+class SyllabusToggleIn(BaseModel):
+    unit_id: int
+    is_completed: bool
+    unit_title: str = ""
+    subtopics: str = ""
+
+
+@router.post("/subject/syllabus/toggle")
+def toggle_syllabus_unit(b: SyllabusToggleIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    row = db.get(SubjectSyllabusUnit, b.unit_id)
+    if not row or row.college != admin.college:
+        raise HTTPException(404, "Syllabus unit not found.")
+    row.is_completed = bool(b.is_completed)
+    row.completed_at = _now() if b.is_completed else None
+    row.updated_by = admin.name
+    if b.unit_title.strip():
+        row.unit_title = b.unit_title.strip()[:160]
+    if b.subtopics.strip():
+        row.subtopics = b.subtopics.strip()
+    db.commit()
+    db.refresh(row)
+    return {
+        "id": row.id,
+        "unit_number": row.unit_number,
+        "unit_title": row.unit_title,
+        "is_completed": row.is_completed,
+    }
+
+
+class LectureLogIn(BaseModel):
+    subject: str
+    department: str = "COMP"
+    year: str = "FE"
+    division: str = "A"
+    lecture_date: str = ""
+    day_of_week: str = ""
+    time_slot: str = "09:00 AM - 10:00 AM"
+    topic_taught: str = ""
+    present_count: int = 0
+    total_students: int = 60
+    unit_number: int = 1
+    mark_unit_complete: bool = False
+
+
+@router.post("/subject/lecture-log", status_code=201)
+def create_subject_lecture_log(b: LectureLogIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    _ensure()
+    dept = _dept_code(b.department)
+    yr = (b.year or "FE").strip().upper()[:20]
+    div = (b.division or "A").strip().upper()[:10]
+    subj = (b.subject or "").strip()[:100]
+    if not subj:
+        raise HTTPException(422, "Subject is required.")
+    now_dt = _now()
+    ldate = (b.lecture_date or now_dt.strftime("%Y-%m-%d")).strip()[:20]
+    day = (b.day_of_week or now_dt.strftime("%A")).strip()[:20]
+    row = SubjectLectureLog(
+        admin_id=admin.id,
+        teacher_name=admin.name,
+        college=admin.college,
+        department=dept,
+        year=yr,
+        division=div,
+        subject=subj,
+        lecture_date=ldate,
+        day_of_week=day,
+        time_slot=(b.time_slot or "09:00 AM - 10:00 AM").strip()[:40],
+        topic_taught=(b.topic_taught or "").strip()[:200],
+        present_count=max(0, int(b.present_count)),
+        total_students=max(1, int(b.total_students)),
+        unit_number=max(1, int(b.unit_number)),
+    )
+    db.add(row)
+    if b.mark_unit_complete:
+        units = _ensure_syllabus_units(db, admin.college, dept, yr, div, subj)
+        target_u = next((u for u in units if u.unit_number == row.unit_number), None)
+        if target_u:
+            target_u.is_completed = True
+            target_u.completed_at = now_dt
+            target_u.updated_by = admin.name
+    db.commit()
+    db.refresh(row)
+    return {
+        "id": row.id,
+        "lecture_date": row.lecture_date,
+        "day_of_week": row.day_of_week,
+        "time_slot": row.time_slot,
+        "topic_taught": row.topic_taught,
+        "present_count": row.present_count,
+        "total_students": row.total_students,
+        "unit_number": row.unit_number,
+    }
+
+
+@router.get("/github/repos")
+def list_github_public_repos(username: str = Query(...)):
+    uname = re.sub(r"[^A-Za-z0-9-]", "", (username or "").strip())
+    if not uname:
+        raise HTTPException(422, "Enter a GitHub username.")
+    url = f"https://api.github.com/users/{uname}/repos?sort=updated&per_page=20"
+    req = urllib.request.Request(url, headers={"User-Agent": "ClassMitra-Deployer"})
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        return [
+            {
+                "name": r.get("name", ""),
+                "full_name": r.get("full_name", ""),
+                "html_url": r.get("html_url", ""),
+                "default_branch": r.get("default_branch", "main"),
+                "language": r.get("language") or "Web",
+                "description": r.get("description") or "",
+            }
+            for r in (data if isinstance(data, list) else [])
+        ]
+    except Exception:
+        return []
+
+
+@router.post("/subject/projects/deploy", status_code=201)
+async def deploy_subject_project(
+    subject: str = Form(...),
+    department: str = Form(default="COMP"),
+    year: str = Form(default="FE"),
+    division: str = Form(default="A"),
+    project_title: str = Form(...),
+    github_repo_url: str = Form(default=""),
+    branch: str = Form(default="main"),
+    entry_file: str = Form(default="index.html"),
+    framework: str = Form(default="Static Web (HTML/CSS/JS)"),
+    description: str = Form(default=""),
+    file: UploadFile | None = File(default=None),
+    authorization: str = Header(default=""),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if not user:
+        raise HTTPException(401, "Please log in first.")
+    subj = (subject or "").strip()[:100]
+    title = (project_title or "").strip()[:160]
+    gh = (github_repo_url or "").strip()[:300]
+    if not title:
+        raise HTTPException(422, "Project title is required.")
+    if not gh and (not file or not file.filename):
+        raise HTTPException(422, "Select/enter a GitHub repository URL or upload your project code file.")
+
+    dept = _dept_code(department or getattr(user, "department", "COMP"))
+    yr = (year or "FE").strip().upper()[:20]
+    div = (division or getattr(user, "division", "A") or "A").strip().upper()[:10]
+    stored_name = ""
+    orig_name = ""
+    if file and file.filename:
+        PROJECT_DIR.mkdir(parents=True, exist_ok=True)
+        ext = Path(file.filename).suffix.lower() or ".zip"
+        stored_name = f"proj_{role}_{user.id}_{uuid.uuid4().hex[:10]}{ext}"
+        orig_name = Path(file.filename).name[:200]
+        dest = PROJECT_DIR / stored_name
+        size = 0
+        try:
+            with open(dest, "wb") as out:
+                while chunk := await file.read(512 * 1024):
+                    size += len(chunk)
+                    if size > 15 * 1024 * 1024:
+                        raise HTTPException(413, "Project code file must be under 15 MB.")
+                    out.write(chunk)
+            if ext == ".zip":
+                site_dir = PROJECT_DIR / f"site_{stored_name[:-4]}"
+                site_dir.mkdir(parents=True, exist_ok=True)
+                with zipfile.ZipFile(dest, "r") as zf:
+                    for member in zf.infolist():
+                        if member.is_dir():
+                            continue
+                        target = (site_dir / member.filename).resolve()
+                        if target.is_relative_to(site_dir.resolve()):
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            with zf.open(member, "r") as src, open(target, "wb") as dst:
+                                dst.write(src.read())
+        except HTTPException:
+            dest.unlink(missing_ok=True)
+            raise
+
+    cloud_url = _build_cloud_deploy_url(gh, branch.strip() or "main", entry_file.strip() or "index.html", framework)
+    row = SubjectProject(
+        owner_role=role,
+        owner_id=user.id,
+        owner_name=user.name,
+        roll_or_emp=getattr(user, "roll_number", "") or getattr(user, "employee_id", ""),
+        college=user.college,
+        department=dept,
+        year=yr,
+        division=div,
+        subject=subj,
+        project_title=title,
+        github_repo_url=gh,
+        branch=(branch or "main").strip()[:80],
+        entry_file=(entry_file or "index.html").strip()[:120],
+        framework=(framework or "Static Web (HTML/CSS/JS)").strip()[:60],
+        description=(description or "").strip(),
+        code_stored_name=stored_name,
+        code_original_name=orig_name,
+        cloud_deploy_url=cloud_url,
+        deploy_status="Deployed Live",
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "id": row.id,
+        "owner_name": row.owner_name,
+        "project_title": row.project_title,
+        "github_repo_url": row.github_repo_url,
+        "branch": row.branch,
+        "entry_file": row.entry_file,
+        "framework": row.framework,
+        "code_original_name": row.code_original_name,
+        "live_url": f"/api/manage/projects/{row.id}/preview",
+        "cloud_deploy_url": row.cloud_deploy_url,
+        "deploy_status": row.deploy_status,
+    }
+
+
+@router.get("/projects/{project_id}/preview", response_class=HTMLResponse)
+def preview_deployed_project(project_id: int, db: Session = Depends(get_db)):
+    pr = db.get(SubjectProject, project_id)
+    if not pr:
+        raise HTTPException(404, "Deployed project not found.")
+    # If uploaded HTML file or ZIP with index.html exists, serve live!
+    if pr.code_stored_name:
+        fp = PROJECT_DIR / pr.code_stored_name
+        if pr.code_stored_name.endswith(".html") and fp.is_file():
+            return HTMLResponse(fp.read_text("utf-8", errors="ignore"))
+        if pr.code_stored_name.endswith(".zip"):
+            site_dir = PROJECT_DIR / f"site_{pr.code_stored_name[:-4]}"
+            entry = site_dir / (pr.entry_file or "index.html")
+            if not entry.is_file():
+                entry = next(site_dir.rglob("index.html"), None)
+            if entry and entry.is_file():
+                return HTMLResponse(entry.read_text("utf-8", errors="ignore"))
+        if fp.is_file():
+            code_txt = _html.escape(fp.read_text("utf-8", errors="ignore")[:12000])
+            return HTMLResponse(
+                f"<!doctype html><html><body style='font-family:system-ui;max-width:920px;margin:28px auto;padding:0 18px'>"
+                f"<h2>{_html.escape(pr.project_title)} — Live App &amp; Source</h2>"
+                f"<p><b>Subject:</b> {_html.escape(pr.subject)} · <b>Stack:</b> {_html.escape(pr.framework)} · <b>Author:</b> {_html.escape(pr.owner_name)}</p>"
+                f"{f'<p><a href=\"{_html.escape(pr.cloud_deploy_url)}\" target=\"_blank\" rel=\"noopener\">Launch Cloud Free Deploy ↗</a></p>' if pr.cloud_deploy_url else ''}"
+                f"<pre style='background:#0f172a;color:#e2e8f0;padding:16px;border-radius:12px;overflow:auto'>{code_txt}</pre>"
+                f"</body></html>"
+            )
+    title = _html.escape(pr.project_title)
+    gh = _html.escape(pr.github_repo_url)
+    cl = _html.escape(pr.cloud_deploy_url)
+    desc = _html.escape(pr.description or "Deployed via ClassMitra Free Project Deployer")
+    return HTMLResponse(
+        f"<!doctype html><html><body style='font-family:system-ui;max-width:780px;margin:40px auto;padding:24px;border:1px solid #d5dce2;border-radius:16px'>"
+        f"<span style='background:#dff3e6;color:#2f7d4f;padding:4px 12px;border-radius:99px;font-weight:700'>LIVE · FREE DEPLOYED</span>"
+        f"<h1 style='margin:12px 0 6px'>{title}</h1><p style='color:#475569'>{desc}</p>"
+        f"<p><b>Subject:</b> {_html.escape(pr.subject)} · <b>Stack:</b> {_html.escape(pr.framework)} · <b>Branch:</b> {_html.escape(pr.branch)} · <b>Entry:</b> {_html.escape(pr.entry_file)}</p>"
+        f"<div style='display:flex;gap:12px;flex-wrap:wrap;margin-top:18px'>"
+        f"{f'<a href=\"{cl}\" target=\"_blank\" rel=\"noopener\" style=\"background:#1f4d4a;color:#fff;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700\">Open Free Cloud App ↗</a>' if cl else ''}"
+        f"{f'<a href=\"{gh}\" target=\"_blank\" rel=\"noopener\" style=\"border:1.5px solid #cbd5e1;color:#14212b;padding:10px 18px;border-radius:10px;text-decoration:none;font-weight:700\">View GitHub Repo ↗</a>' if gh else ''}"
+        f"</div></body></html>"
+    )

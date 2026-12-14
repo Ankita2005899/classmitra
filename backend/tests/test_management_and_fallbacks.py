@@ -633,6 +633,136 @@ def test_student_2_tables_profile_setup_and_hod_dashboard():
     stu_slots = client.get("/api/manage/student/timetable-slots?year=FE", headers={"Authorization": f"Bearer {tok_stu}"}).json()
     assert any(s["subject"] == "DSA" and "Amit" in s["staff_name"] and s["status"] == "Complete" for s in stu_slots)
 
+    # 7. Verify 07:00 AM morning timetable slots (2-hr Practical, 1-hr Lectures, 30-min Break, next 1-hr Lectures)
+    tt_struct = client.get("/api/manage/timetable-structure").json()
+    slot_keys = [s["time_slot"] for s in tt_struct["slots"]]
+    assert slot_keys == ["07:00-09:00", "09:00-10:00", "10:00-11:00", "11:00-11:30", "11:30-12:30", "12:30-13:30"]
+    assert tt_struct["slots"][0]["slot_kind"] == "Practical" and tt_struct["slots"][0]["duration"] == "2 hr"
+    assert tt_struct["slots"][3]["is_break"] is True and tt_struct["slots"][3]["duration"] == "30 min"
+
+    brk_rej = client.post(
+        "/api/manage/hod/allot-slot",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+        json={
+            "department": "COMP", "year": "FE", "division": "A",
+            "day_of_week": "Monday", "time_slot": "11:00-11:30",
+            "subject": "Break Test", "staff_admin_id": neha["admin_id"],
+        },
+    )
+    assert brk_rej.status_code == 422
+
+    adm_slots = client.get(
+        "/api/manage/admin/timetable-slots?department=COMP&year=FE&division=A",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+    )
+    assert adm_slots.status_code == 200 and any(s["subject"] == "DSA" for s in adm_slots.json())
+
+    # 8. Verify top-left Profile button, logout confirmation modal & personal staff schedule across dashboards
+    tok_t1 = r_t1.json()["token"]
+    my_sch = client.get("/api/manage/admin/my-schedule", headers={"Authorization": f"Bearer {tok_t1}"})
+    assert my_sch.status_code == 200
+    assert any(s["subject"] == "DSA" and s["department"] == "COMP" and s["division"] == "A" for s in my_sch.json()["slots"])
+
+    for pg, btn_id, mod_id in [
+        ("/student.html", "openStuProfileBtn", "stuProfileModal"),
+        ("/admin.html", "openAdmProfileBtn", "admProfileModal"),
+        ("/hod.html", "openHodProfileBtn", "hodProfileModal"),
+    ]:
+        rp = client.get(pg)
+        assert rp.status_code == 200
+        assert btn_id in rp.text and f'id="{mod_id}" hidden' in rp.text
+        assert 'id="logoutConfirmModal" hidden' in rp.text and "logoutTriggerBtn" in rp.text
+        assert "dash-shell" not in rp.text
+
+    # 9. Verify wireframe Student layout, built-in 7 AM timetable PNGs, custom upload & live slot edit sync
+    rs_wire = client.get("/student.html").text
+    assert "stu-wire" in rs_wire and "stuLeftCircle" in rs_wire
+    assert "Attendance" in rs_wire and "Submission" in rs_wire and "Extra lecture" in rs_wire
+    assert client.get("/static/timetable_board.js").status_code == 200
+    for tpl in ("teal-morning", "amber-morning", "classic-white"):
+        assert client.get(f"/static/timetable_templates/{tpl}.png").status_code == 200
+
+    # Staff applies custom image for COMP FE A and edits a slot -> image remains & student sees live updated slot
+    up_tt = client.post(
+        "/api/manage/timetable/image",
+        headers={"Authorization": f"Bearer {tok_t1}"},
+        data={"department": "COMP", "year": "FE", "division": "A"},
+        files={"file": ("college_tt.png", io.BytesIO(b"\x89PNG\r\n\x1a\nDEMO"), "image/png")},
+    )
+    assert up_tt.status_code == 201 and up_tt.json()["original_name"] == "college_tt.png"
+    stu_img = client.get("/api/manage/timetable/image?year=FE", headers={"Authorization": f"Bearer {tok_stu}"})
+    assert stu_img.status_code == 200 and stu_img.json()["is_uploaded"] is True
+    assert client.get(stu_img.json()["image_url"]).content.startswith(b"\x89PNG")
+
+    # Staff edits slot directly (omitting staff_admin_id uses logged-in staff) -> image unchanged, slot updated!
+    edit_sl = client.post(
+        "/api/manage/hod/allot-slot",
+        headers={"Authorization": f"Bearer {tok_t1}"},
+        json={
+            "department": "COMP", "year": "FE", "division": "A",
+            "day_of_week": "Monday", "time_slot": "07:00-09:00",
+            "subject": "Python Practical Lab",
+        },
+    )
+    assert edit_sl.status_code == 201 and edit_sl.json()["subject"] == "Python Practical Lab"
+    stu_slots2 = client.get("/api/manage/student/timetable-slots?year=FE", headers={"Authorization": f"Bearer {tok_stu}"}).json()
+    assert any(s["subject"] == "Python Practical Lab" and s["time_slot"] == "07:00-09:00" for s in stu_slots2)
+    assert client.get("/api/manage/timetable/image?year=FE", headers={"Authorization": f"Bearer {tok_stu}"}).json()["original_name"] == "college_tt.png"
+
+    # 10. Subject Workspace (Syllabus Unit 1..4 green highlight, Lecture Logs, Boxy Activities & Free Deployer)
+    assert "renderHotspotsHtml" in client.get("/static/timetable_board.js").text
+    assert all(m in rs_wire for m in ("tt-hotspot", "Previous lecture", "Extra point Notes", "act-box-grid", "deployProjBtn", "syl-unit"))
+
+    ov_subj = client.get("/api/manage/subject/overview?subject=DSA&year=FE", headers={"Authorization": f"Bearer {tok_stu}"})
+    assert ov_subj.status_code == 200
+    sd = ov_subj.json()
+    assert len(sd["syllabus_units"]) == 4 and sd["syllabus_units"][0]["is_completed"] is True
+
+    # Teacher logs held lecture & completes Unit 2 -> Student sees green Unit 2 & exact day/timing/present count
+    lg_res = client.post(
+        "/api/manage/subject/lecture-log",
+        headers={"Authorization": f"Bearer {tok_t1}"},
+        json={
+            "subject": "DSA", "department": "COMP", "year": "FE", "division": "A",
+            "day_of_week": "Tuesday", "time_slot": "09:00 AM - 10:00 AM",
+            "topic_taught": "Linked List Traversal", "present_count": 55, "total_students": 60,
+            "unit_number": 2, "mark_unit_complete": True,
+        },
+    )
+    assert lg_res.status_code == 201 and lg_res.json()["present_count"] == 55
+
+    ov_subj2 = client.get("/api/manage/subject/overview?subject=DSA&year=FE", headers={"Authorization": f"Bearer {tok_stu}"}).json()
+    assert ov_subj2["completed_units_count"] == 2 and ov_subj2["syllabus_units"][1]["is_completed"] is True
+    assert any(l["day_of_week"] == "Tuesday" and l["present_count"] == 55 for l in ov_subj2["lecture_logs"])
+
+    # Student deploys free project with HTML code + Streamlit GitHub cloud link
+    dep1 = client.post(
+        "/api/manage/subject/projects/deploy",
+        headers={"Authorization": f"Bearer {tok_stu}"},
+        data={
+            "subject": "DSA", "year": "FE", "project_title": "DSA Visualizer Web",
+            "github_repo_url": "https://github.com/Ankita2005899/dsa-app",
+            "branch": "main", "entry_file": "index.html",
+            "framework": "Static Web (HTML/CSS/JS)", "description": "Live DSA Demo",
+        },
+        files={"file": ("index.html", io.BytesIO(b"<h1>DSA Visualizer Live!</h1>"), "text/html")},
+    )
+    assert dep1.status_code == 201 and dep1.json()["deploy_status"] == "Deployed Live"
+    prev_html = client.get(dep1.json()["live_url"])
+    assert prev_html.status_code == 200 and "DSA Visualizer Live!" in prev_html.text
+
+    dep2 = client.post(
+        "/api/manage/subject/projects/deploy",
+        headers={"Authorization": f"Bearer {tok_stu}"},
+        data={
+            "subject": "DSA", "year": "FE", "project_title": "Streamlit Sort App",
+            "github_repo_url": "https://github.com/Ankita2005899/sort-streamlit",
+            "branch": "main", "entry_file": "app.py",
+            "framework": "Streamlit App", "description": "Streamlit app",
+        },
+    )
+    assert dep2.status_code == 201 and "share.streamlit.io/deploy" in dep2.json()["cloud_deploy_url"]
+
 
 
 
