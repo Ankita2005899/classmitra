@@ -15,8 +15,8 @@ h2{margin:0 0 4px;font-size:1.15rem;font-weight:700}h3{margin:0;font-size:1rem;f
 .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:1.22rem;color:var(--ink);text-decoration:none;margin-right:auto}
 .hi{color:var(--muted);font-size:.88rem;font-weight:600}.out-btn{border:1.5px solid #f0c2ba;background:#fff5f3;color:var(--alert);font-weight:700;font-size:.85rem;padding:7px 14px;border-radius:9px;cursor:pointer;transition:.15s}.out-btn:hover{background:var(--alert);color:#fff;border-color:var(--alert)}
 main{max-width:1440px;margin:0 auto;padding:8px 20px 10px}
-.stu-wire{display:grid;grid-template-columns:244px 1fr;gap:14px;align-items:stretch}
-@media(min-width:961px){.stu-wire.is-subj{height:calc(100vh - 124px);max-height:calc(100vh - 124px);overflow:hidden}.stu-wire.is-subj .stu-left{height:100%;min-height:0;padding:10px 12px;gap:8px;overflow-y:auto}.stu-wire.is-subj .stu-id-box{gap:5px;padding-bottom:8px}.stu-wire.is-subj .stu-id-circle{width:60px;height:60px}.stu-wire.is-subj .stu-left-top{gap:8px}.stu-wire.is-subj .stu-nav-stack{gap:5px}.stu-wire.is-subj .stu-nav-btn{padding:8px 11px}.stu-wire.is-subj .stu-left-foot{padding:8px 10px}.stu-wire.is-subj .stu-stage{height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden}}
+.stu-wire{display:grid;grid-template-columns:244px minmax(0,1fr);gap:14px;align-items:stretch}
+@media(min-width:961px){.stu-wire.is-subj{height:calc(100vh - 124px);max-height:calc(100vh - 124px)}.stu-wire.is-subj .stu-left{height:100%;min-height:0;padding:10px 12px;gap:8px;overflow-y:auto}.stu-wire.is-subj .stu-id-box{gap:5px;padding-bottom:8px}.stu-wire.is-subj .stu-id-circle{width:60px;height:60px}.stu-wire.is-subj .stu-left-top{gap:8px}.stu-wire.is-subj .stu-nav-stack{gap:5px}.stu-wire.is-subj .stu-nav-btn{padding:8px 11px}.stu-wire.is-subj .stu-left-foot{padding:8px 10px}.stu-wire.is-subj .stu-stage{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column}}
 @media(max-width:960px){.stu-wire{grid-template-columns:1fr}}
 .stu-left{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(20,33,43,.04)}
 .stu-left-top{display:grid;gap:12px}
@@ -40,30 +40,30 @@ main{max-width:1440px;margin:0 auto;padding:8px 20px 10px}
 .tt-hotspot.filled:hover{background:rgba(232,163,23,.2);border-color:var(--mark);border-radius:6px}
 .tt-hotspot:not(.filled):hover{background:rgba(31,77,74,.08);border-color:rgba(31,77,74,.35);border-radius:6px}
 .tt-cell-btn{background:none;border:0;padding:0;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%}.tt-cell-btn:hover b{color:var(--board);text-decoration:underline}
-.subj-card{height:100%;min-height:0;display:flex;flex-direction:column;padding:12px 16px;overflow:hidden}
+.subj-card{height:100%;min-height:0;min-width:0;width:100%;display:flex;flex-direction:column;padding:12px 16px}
 .subj-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;padding-bottom:8px;border-bottom:1.5px solid var(--line);flex-shrink:0}
-.subj-title-banner{text-align:center;flex:1;min-width:0}.subj-title-banner h2{font-size:1.45rem;color:var(--board);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.subj-title-banner small{color:var(--muted);font-weight:600;display:block}
-.subj-3col{flex:1;min-height:0;display:grid;grid-template-columns:205px 1fr 248px;gap:12px;align-items:stretch;overflow:hidden}
-@media(max-width:1100px){.subj-card{height:auto;overflow:visible}.subj-3col{grid-template-columns:1fr;overflow:visible}}
-.subj-lstack{display:flex;flex-direction:column;gap:8px;align-content:start;min-height:0;overflow-y:auto}
+.subj-title-banner{text-align:center;flex:1;min-width:0}.subj-title-banner h2{font-size:1.45rem;color:var(--board);margin:0;overflow-wrap:anywhere}.subj-title-banner small{color:var(--muted);font-weight:600;display:block}
+.subj-3col{flex:1;min-height:0;min-width:0;width:100%;display:grid;grid-template-columns:minmax(175px,196px) minmax(0,1fr) minmax(248px,280px);gap:12px;align-items:stretch}
+@media(max-width:1100px){.subj-card{height:auto}.subj-3col{grid-template-columns:1fr}}
+.subj-lstack{display:flex;flex-direction:column;gap:8px;align-content:start;min-width:0;min-height:0;overflow-y:auto}
 .subj-lbtn{width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;font-weight:700;font-size:.88rem;line-height:1.25;color:var(--ink);cursor:pointer;transition:.15s;flex-shrink:0}
 .subj-lbtn:hover{border-color:var(--board);background:var(--paper)}.subj-lbtn.on{background:var(--board);border-color:var(--board);color:#fff}
-.subj-mid{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr;gap:10px;overflow:hidden}
-.subj-hist-box{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper);overflow:hidden}
+.subj-mid{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px}
+.subj-hist-box{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper);min-width:0}
 .subj-hist-box .tt-table-wrap{max-height:112px;overflow:auto;background:#fff}
+.subj-hist-box .tt-table{min-width:0;width:100%}
 .subj-hist-box .tt-table th,.subj-hist-box .tt-table td{padding:6px 10px}
-.subj-tab-box{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;min-height:0;overflow-y:auto}
+.subj-tab-box{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;min-width:0;min-height:0;overflow-y:auto}
 .subj-tab-box .sub{margin-bottom:8px}
 .subj-tab-box .empty{padding:18px 14px}
-.subj-syl{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper);display:flex;flex-direction:column;min-height:0;overflow-y:auto}
-.syl-list{display:grid;gap:4px;margin-top:6px}
-.syl-unit{border:1.5px solid var(--line);border-radius:10px;padding:7px 10px;background:#fff;cursor:pointer;transition:.15s}
+.subj-syl{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--paper);display:flex;flex-direction:column;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable}
+.syl-list{display:grid;gap:4px;margin-top:6px;min-width:0}
+.syl-unit{border:1.5px solid var(--line);border-radius:10px;padding:7px 10px;background:#fff;cursor:pointer;transition:.15s;min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .syl-unit:hover{border-color:var(--board)}
 .syl-unit.done{background:#dff3e6;border-color:#2f7d4f;color:#14492b;box-shadow:0 2px 8px rgba(47,125,79,.1)}
-.syl-unit-hd{display:flex;justify-content:space-between;align-items:center;gap:6px;font-weight:700;font-size:.86rem}
-.syl-unit-title{font-size:.82rem;margin-top:2px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.syl-unit.open .syl-unit-title{white-space:normal}
-.syl-sub{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,.15);font-size:.77rem;line-height:1.4}
+.syl-unit-hd{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;font-weight:700;font-size:.86rem}
+.syl-unit-title{font-size:.82rem;margin-top:3px;font-weight:600;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.syl-sub{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(0,0,0,.15);font-size:.77rem;line-height:1.4;overflow-wrap:anywhere}
 .syl-arrow{text-align:center;font-weight:800;font-size:.85rem;color:var(--muted);line-height:.8}.syl-arrow.done{color:var(--ok)}
 .act-box-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:12px;margin-top:12px}
 .act-box{border:1.5px solid var(--line);border-radius:12px;padding:13px;background:var(--paper);display:flex;flex-direction:column;justify-content:space-between;gap:8px;min-height:124px;transition:.15s}
@@ -471,7 +471,7 @@ function renderSubjectWorkspace(){
       <div class="subj-mid">
         <div class="subj-hist-box">
           <h3 style="margin-bottom:6px">Lectures Held History (Day, Timing &amp; Students Present)</h3>
-          <div class="tt-table-wrap"><table class="tt-table" style="min-width:460px"><thead><tr><th>Date &amp; Day</th><th>Timing</th><th>Topic</th><th>Present Students</th></tr></thead><tbody>${logsHtml}</tbody></table></div>
+          <div class="tt-table-wrap"><table class="tt-table"><thead><tr><th>Date &amp; Day</th><th>Timing</th><th>Topic</th><th>Present Students</th></tr></thead><tbody>${logsHtml}</tbody></table></div>
         </div>
         <div class="subj-tab-box">${tabBody}</div>
       </div>
