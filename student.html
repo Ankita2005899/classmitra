@@ -8,15 +8,16 @@
 <style>
 :root{--paper:#eef1f4;--card:#fff;--ink:#14212b;--muted:#5b6b78;--line:#d5dce2;--board:#1f4d4a;--deep:#163836;--chalk:#f2efe4;--mark:#e8a317;--alert:#c2412d;--ok:#2f7d4f;--r:14px;--font:"Inter",system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.45 var(--font)}
 h1,h2,h3,.brand,.btn,button,input,select,textarea{font-family:var(--font)}
 h2{margin:0 0 4px;font-size:1.15rem;font-weight:700}h3{margin:0;font-size:1rem;font-weight:700}p{margin:0}
-.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:6px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:7px 16px;background:var(--card);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:1.22rem;color:var(--ink);text-decoration:none;margin-right:auto}
 .hi{color:var(--muted);font-size:.88rem;font-weight:600}.out-btn{border:1.5px solid #f0c2ba;background:#fff5f3;color:var(--alert);font-weight:700;font-size:.85rem;padding:7px 14px;border-radius:9px;cursor:pointer;transition:.15s}.out-btn:hover{background:var(--alert);color:#fff;border-color:var(--alert)}
-main{max-width:1440px;margin:0 auto;padding:8px 20px 10px}
-.stu-wire{display:grid;grid-template-columns:244px minmax(0,1fr);gap:14px;align-items:stretch}
-@media(min-width:961px){.stu-wire.is-subj{height:calc(100vh - 124px);max-height:calc(100vh - 124px)}.stu-wire.is-subj .stu-left{height:100%;min-height:0;padding:10px 12px;gap:8px;overflow-y:auto}.stu-wire.is-subj .stu-id-box{gap:5px;padding-bottom:8px}.stu-wire.is-subj .stu-id-circle{width:60px;height:60px}.stu-wire.is-subj .stu-left-top{gap:8px}.stu-wire.is-subj .stu-nav-stack{gap:5px}.stu-wire.is-subj .stu-nav-btn{padding:8px 11px}.stu-wire.is-subj .stu-left-foot{padding:8px 10px}.stu-wire.is-subj .stu-stage{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column}}
+main{max-width:none;width:100%;margin:0 auto;padding:8px 14px 12px}
+.stu-wire{display:grid;grid-template-columns:255px minmax(0,1fr);gap:14px;align-items:stretch}
+@media(min-width:961px){.stu-wire.is-subj{height:calc(100vh - 120px);max-height:calc(100vh - 120px)}.stu-wire.is-subj .stu-left{height:100%;min-height:0;overflow-y:auto}.stu-wire.is-subj .stu-stage{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column}}
 @media(max-width:960px){.stu-wire{grid-template-columns:1fr}}
 .stu-left{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(20,33,43,.04)}
 .stu-left-top{display:grid;gap:12px}
@@ -33,8 +34,10 @@ main{max-width:1440px;margin:0 auto;padding:8px 20px 10px}
 .stu-nav-btn:hover{border-color:var(--board);background:var(--paper)}
 .stu-nav-btn.on{background:var(--board);border-color:var(--board);color:#fff;box-shadow:0 4px 12px rgba(31,77,74,.18)}
 .stu-stage{min-width:0;display:grid;gap:14px}
-.tt-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.tt-img-frame{position:relative;width:100%;max-width:880px;margin:0 auto;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 4px 14px rgba(20,33,43,.04)}
+.tt-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.tt-card-full{padding:12px 16px;height:100%;display:flex;flex-direction:column}
+#stuHodSlots{flex:1;display:flex;flex-direction:column;gap:8px}
+.tt-img-frame{position:relative;width:100%;max-width:100%;margin:0;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:#fff;box-shadow:0 4px 14px rgba(20,33,43,.04)}
 .tt-img-frame img{display:block;width:100%;height:auto}
 .tt-hotspot{position:absolute;border:2px solid transparent;background:transparent;cursor:pointer;padding:0;transition:background .15s,border-color .15s}
 .tt-hotspot.filled:hover{background:rgba(232,163,23,.2);border-color:var(--mark);border-radius:6px}
@@ -87,7 +90,7 @@ main{max-width:1440px;margin:0 auto;padding:8px 20px 10px}
 .btn.ghost{background:#fff;border:1.5px solid var(--line);color:var(--ink)}.btn.sm{padding:6px 12px;font-size:13px}
 .stu-meta{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.stu-chip{background:var(--paper);border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:.8rem;font-weight:600;color:var(--ink)}
 .subform{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.subform input[type=file]{max-width:210px;font-size:.82rem}
-.trail-bar{max-width:1440px;margin:6px auto 0;padding:0 20px}.trail-inner{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px 12px;font-size:.82rem}
+.trail-bar{max-width:none;width:100%;margin:6px auto 0;padding:0 14px}.trail-inner{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:5px 12px;font-size:.82rem}
 .trail-step{border:0;background:var(--paper);color:var(--board);font-weight:700;padding:3px 9px;border-radius:7px;cursor:pointer;font-size:.8rem}.trail-step:hover{background:#e4efed}.trail-step.cur{background:var(--board);color:#fff;cursor:default}.trail-sep{color:var(--muted);font-weight:700}
 .prof-trigger{display:inline-flex;align-items:center;gap:10px;padding:5px 14px 5px 6px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font-weight:700;font-size:.9rem;cursor:pointer;transition:.15s;text-align:left}
 .prof-trigger:hover{border-color:var(--board);background:#fff}
@@ -489,7 +492,7 @@ function renderStuStage(){
   document.querySelectorAll('[data-stuview]').forEach(b=>b.classList.toggle('on',b.dataset.stuview===stuView));
   if(stuView==='subject'){renderSubjectWorkspace();return}
   if(stuView==='timetable'){
-    st.innerHTML=`<section class="card"><div id="stuHodSlots">Loading schedule…</div><div id="ttWrap" style="margin-top:8px"><div class="row" id="ttUpHead" hidden><div><h3>Browser Timetable Image</h3></div><select id="ttsel" aria-label="Division"></select></div><div id="tt"></div></div></section>`;
+    st.innerHTML=`<section class="card tt-card-full"><div id="stuHodSlots">Loading schedule…</div><div id="ttWrap" hidden style="margin-top:8px"><div class="row" id="ttUpHead" hidden><div><h3>Browser Timetable Image</h3></div><select id="ttsel" aria-label="Division"></select></div><div id="tt"></div></div></section>`;
     renderStuTimetableGrid();timetable();
     return;
   }
@@ -555,9 +558,9 @@ if($('#stuFootAtt'))$('#stuFootAtt').textContent=`Overall Attendance: ${p}% · $
 const bars=$('#bars');
 if(bars){bars.innerHTML=att.length?att.map(a=>`<div class="bar">${esc(a.s)}: ${a.p}/${a.t} (${a.t?Math.round(a.p*100/a.t):0}%)<div><i style="width:${a.t?Math.round(a.p*100/a.t):0}%"></i></div></div>`).join(''):'<p class="sub" style="margin:0">No attendance recorded by your admin yet.</p>'}
 requestAnimationFrame(()=>{if($('#fg'))$('#fg').style.strokeDashoffset=264*(1-p/100);if($('#pc'))$('#pc').textContent=p+'%'})}
-function timetable(){const keys=Object.keys(localStorage).filter(k=>k.startsWith('cm_timetable_')),sel=$('#ttsel'),hd=$('#ttUpHead'),box=$('#tt');
-if(!keys.length){if(hd)hd.hidden=true;if(sel)sel.hidden=true;if(box)box.innerHTML='';return}
-if(hd)hd.hidden=false;if(sel)sel.hidden=false;
+function timetable(){const keys=Object.keys(localStorage).filter(k=>k.startsWith('cm_timetable_')),wrap=$('#ttWrap'),sel=$('#ttsel'),hd=$('#ttUpHead'),box=$('#tt');
+if(!keys.length){if(wrap)wrap.hidden=true;if(hd)hd.hidden=true;if(sel)sel.hidden=true;if(box)box.innerHTML='';return}
+if(wrap)wrap.hidden=false;if(hd)hd.hidden=false;if(sel)sel.hidden=false;
 sel.innerHTML=keys.map(k=>`<option value="${k}">${k.replace('cm_timetable_','').toUpperCase().replace(/-/g,' / ')}</option>`).join('');
 const show=async()=>{let t;try{t=JSON.parse(localStorage.getItem(sel.value))}catch(e){}if(!t)return;const u=URL.createObjectURL(await (await fetch(t.data)).blob());
 box.innerHTML=`<div class="ttbox">${t.type==='application/pdf'?`<embed src="${u}" type="application/pdf">`:`<img src="${u}" alt="Timetable">`}</div><p class="sub" style="margin-top:8px"><a href="${u}" target="_blank" rel="noopener">Open full size</a></p>`};
