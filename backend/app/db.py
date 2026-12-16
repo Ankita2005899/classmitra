@@ -4,7 +4,7 @@ MySQL (Workbench) for real work, or a local SQLite file if DATABASE_URL is empty
 """
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .config import get_settings
@@ -42,6 +42,7 @@ class Student(Base):
     name: Mapped[str] = mapped_column(String(100))
     college: Mapped[str] = mapped_column(String(150))
     department: Mapped[str] = mapped_column(String(100))
+    year: Mapped[str] = mapped_column(String(20), default="FE")
     division: Mapped[str] = mapped_column(String(10))
     roll_number: Mapped[str] = mapped_column(String(20))
     email: Mapped[str] = mapped_column(String(255), unique=True)
@@ -452,6 +453,17 @@ class SubjectProject(Base):
     cloud_deploy_url: Mapped[str] = mapped_column(String(400), default="")
     deploy_status: Mapped[str] = mapped_column(String(40), default="Deployed Live")
     deployed_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+def ensure_student_year_column() -> None:
+    """Idempotently add the year column on create_account_student for existing DBs."""
+    try:
+        cols = {c["name"] for c in inspect(engine).get_columns("create_account_student")}
+        if "year" not in cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE create_account_student ADD COLUMN year VARCHAR(20) NOT NULL DEFAULT 'FE'"))
+    except Exception:
+        pass
 
 
 def get_db():

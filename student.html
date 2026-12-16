@@ -110,9 +110,9 @@ main{max-width:none;width:100%;margin:0 auto;padding:8px 14px 12px}
 .tt-day-btn{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:6px 12px;font-weight:700;font-size:.8rem;cursor:pointer;color:var(--ink)}
 .tt-day-btn.on{background:var(--board);border-color:var(--board);color:#fff}
 .tt-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
-.tt-table{width:100%;border-collapse:collapse;font-size:.88rem;min-width:620px}
-.tt-table th{background:var(--paper);color:var(--muted);font-weight:700;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
-.tt-table td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tt-table{width:100%;border-collapse:collapse;font-size:.84rem;min-width:620px}
+.tt-table th{background:var(--paper);color:var(--muted);font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+.tt-table td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .tt-table tr:last-child td{border-bottom:0}
 .tt-table tr.brk{background:#fff8e6;font-weight:700;color:#7a5200}
 .tt-kind{display:inline-block;padding:2px 9px;border-radius:99px;font-size:.74rem;font-weight:700;background:#e4efed;color:var(--board)}
@@ -212,7 +212,23 @@ function setTrail(steps){
     return `${i?'<span class="trail-sep">&rsaquo;</span>':''}<button type="button" class="trail-step ${last?'cur':''}" ${st.act&&!last?`data-trail="${esc(st.act)}"`:''}>${esc(st.label)}</button>`;
   }).join('');
 }
+function resolveStuYear(val){
+  const s=String(val||'').toUpperCase();
+  if(/\b(BE|BY|BT)\b|B\.?TECH|FINAL|FOURTH|4TH/.test(s))return 'BE';
+  if(/\b(TE|TY)\b|THIRD|3RD/.test(s))return 'TE';
+  if(/\b(SE|SY)\b|SECOND|2ND/.test(s))return 'SE';
+  if(/\b(FE|FY)\b|FIRST|1ST/.test(s))return 'FE';
+  return '';
+}
+function syncStudentYear(){
+  const p=stuProfile||stuMeta||{};
+  const next=resolveStuYear(p.year)||resolveStuYear(p.qualification)||'FE';
+  const changed=next!==stuYear;
+  stuYear=next;
+  return changed;
+}
 function renderStuProfile(){
+  syncStudentYear();
   const p=stuProfile||stuMeta||{};
   const name=p.name||'Student';
   document.title=name+' Dashboard · ClassMitra';
@@ -225,7 +241,8 @@ function renderStuProfile(){
   const lc=$('#stuLeftCircle'),lb1=$('#stuLeftBar1'),lb2=$('#stuLeftBar2');
   if(lc)lc.innerHTML=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:`<span class="stu-id-init">${esc(init)}</span>`;
   if(lb1)lb1.textContent=name;
-  if(lb2)lb2.textContent=p.roll_number?`Roll ${p.roll_number} · ${p.department||'Class'} · Div ${p.division||'A'}`:(p.department||'Click to view Profile');
+  if(lb2)lb2.textContent=p.roll_number?`Roll ${p.roll_number} · ${p.department||'Class'} · ${stuYear} · Div ${p.division||'A'}`:(p.department||'Click to view Profile');
+  const fa=$('#stuFootAtt');if(fa)fa.textContent=`Overall Attendance: ${pct()}% · ${stuYear} · Div ${p.division||'A'}`;
   const card=$('#stuProfileCard');if(!card)return;
   card.innerHTML=`<div class="prof-left">
     <h2 class="prof-name-top">${esc(name)}</h2>
@@ -258,7 +275,7 @@ async function fetchProfileAndNews(){
       fetch(API+'/api/manage/profile',{headers:AH()}),
       fetch(API+'/api/manage/announcements',{headers:AH()}),
     ]);
-    if(pr.ok){stuProfile=await pr.json();renderStuProfile()}
+    if(pr.ok){stuProfile=await pr.json();const yrCh=syncStudentYear();renderStuProfile();if(yrCh)fetchStuTablesAndSlots();else renderStuTimetableGrid()}
     if(nr.ok){stuNews=await nr.json();renderStuNews()}
   }catch(e){}
 }
@@ -288,9 +305,11 @@ async function fetchStudentOverview(){
       stuMeta=d.student||null;
       att=(d.attendance||[]).map(x=>({s:x.subject,p:x.present,t:x.total}));
       stuSubs=d.submissions||[];
+      const yrCh=syncStudentYear();
       drawAtt();
       renderStuSubmissions();
-      if(!stuProfile)renderStuProfile();
+      renderStuProfile();
+      if(yrCh)fetchStuTablesAndSlots();
     }
   }catch(e){}
 }
@@ -318,7 +337,7 @@ function renderStuTimetableGrid(){
       <button type="button" class="tt-day-btn ${ttMode==='table'?'on':''}" data-ttmode="table">📅 Table View</button>
       ${hasCustomUpload?`<button type="button" class="tt-day-btn ${ttMode==='uploaded'?'on':''}" data-ttmode="uploaded">📷 Staff Image</button>`:''}
       ${dynPng?`<a class="btn ghost sm" style="text-decoration:none" href="${dynPng}" download="ClassMitra-Timetable-${esc(stuYear)}.png">📥 PNG</a>`:''}
-      <label style="font-size:.82rem;font-weight:700;color:var(--muted);display:flex;align-items:center;gap:5px">Year <select id="stuTtYear" style="padding:5px 9px;font-size:.82rem">${['FE','SE','TE','BE'].map(y=>`<option value="${y}" ${y===stuYear?'selected':''}>${y}</option>`).join('')}</select></label>
+      <span class="lec-pill" style="margin:0">${esc(stuYear)} · Div ${esc(p.division||'A')}</span>
     </div>
   </div>`;
 
@@ -366,7 +385,7 @@ async function fetchStuTablesAndSlots(){
   try{
     const [tr,sr,ir]=await Promise.all([
       fetch(API+'/api/manage/student/my-tables',{headers:AH()}),
-      fetch(API+'/api/manage/student/timetable-slots?year='+encodeURIComponent(stuYear),{headers:AH()}),
+      fetch(API+'/api/manage/student/timetable-slots',{headers:AH()}),
       fetch(API+'/api/manage/timetable/image?year='+encodeURIComponent(stuYear),{headers:AH()}),
     ]);
     const tb=$('#stuTablesBody');
@@ -593,12 +612,12 @@ setTrail([{label:'Lectures & Study Hub',act:'hub'},{label:sub,act:'hub'},{label:
 $('#app').innerHTML=`<div class="hub"><button class="btn ghost back" id="bk">&larr; Back to dashboard</button>
 <div class="hubgrid"><section class="card"><h2>Lectures &amp; Study Hub</h2><p class="sub">Choose what you want to study.</p>
 <label class="lbl" for="sb">Select subject</label><select id="sb">${SUB.map(s=>`<option ${s===sub?'selected':''}>${s}</option>`).join('')}</select>
-<label class="lbl" for="syr" style="margin-top:12px">Academic Year</label><select id="syr">${['FE','SE','TE','BE'].map(y=>`<option value="${y}" ${y===stuYear?'selected':''}>${y}</option>`).join('')}</select>
+<div class="lbl" style="margin-top:12px">Class (Year &amp; Division)</div><div class="stu-id-bar" style="text-align:left;padding:7px 11px">${esc(stuYear)} · Div ${esc((stuProfile&&stuProfile.division)||(stuMeta&&stuMeta.division)||'A')}</div>
 <div class="lbl" style="margin-top:16px">Select purpose</div><div class="purp">${PUR.map(p=>`<button class="po ${p.id===pur?'on':''}" data-p="${p.id}"><b>${p.n}</b><span>${p.d}</span></button>`).join('')}</div></section>
 <div class="col"><section class="card"><h2>${PUR.find(p=>p.id===pur).n}</h2><p class="sub">Published lectures, downloadable files &amp; routed submissions for your subject teacher.</p>${items()}</section>
 <section class="card"><h2>Lecture Videos</h2><p class="sub">Watch recorded AI teacher &amp; class videos published for your division.</p>
 <div class="vids" id="stuHubVids">${[1,2,3].map(i=>`<button class="vid" data-t="Videos published by your teacher appear here automatically."><div class="th"><svg width="34" height="34" viewBox="0 0 24 24" fill="#f2efe4"><path d="M8 5v14l11-7z"/></svg></div><div class="t"><b>Lecture Video ${i}</b><br><small>${sub}</small></div></button>`).join('')}</div></section></div></div></div>`;
-$('#bk').onclick=dash;$('#sb').onchange=e=>{sub=e.target.value;hub()};$('#syr').onchange=e=>{stuYear=e.target.value};renderLecSections();renderStuSubmissions();
+$('#bk').onclick=dash;$('#sb').onchange=e=>{sub=e.target.value;hub()};renderLecSections();renderStuSubmissions();
 }
 async function submitWork(btn){
   const id=btn.dataset.subm,kind=btn.dataset.kind,title=btn.dataset.title;
@@ -636,7 +655,6 @@ function openVideoPlayer(assetId,ttl){
 }
 document.addEventListener('change',e=>{
   if(e.target&&e.target.id==='stuPhotoInput'){uploadStuPhoto(e.target.files[0]);e.target.value=''}
-  if(e.target&&e.target.id==='stuTtYear'){stuYear=e.target.value;fetchStuTablesAndSlots()}
   if(e.target&&e.target.id==='ghRepoPick'){const idx=+e.target.value,r=ghReposCache[idx];if(r){$('#projTitle').value=r.name;$('#projGhUrl').value=r.html_url;$('#projBranch').value=r.default_branch||'main';$('#projDesc').value=r.description||'';if(/python/i.test(r.language||'')){$('#projFw').value='Streamlit App';$('#projEntry').value='app.py'}else{$('#projFw').value='Static Web (HTML/CSS/JS)';$('#projEntry').value='index.html'}}}
 });
 document.addEventListener('click',e=>{
@@ -683,7 +701,7 @@ const td=e.target.closest('[data-ttday]');if(td){ttDay=td.dataset.ttday;renderSt
 const nw=e.target.closest('summary');if(nw){const dt=nw.closest('details');if(dt&&dt.dataset.news)setTrail([{label:'Announcements & News'},{label:dt.dataset.news}]);}
 if(e.target.id==='openStuEdit'){$('#stuProfileModal').hidden=true;const p=stuProfile||{};$('#spName').value=p.name||'';$('#spPhone').value=p.phone||'';$('#spCity').value=p.city||'';$('#spQual').value=p.qualification||'';$('#spSpec').value=p.specialization||'';$('#spPort').value=p.portfolio_url||'';$('#spBio').value=p.bio||'';$('#stuEditModal').hidden=false;return}
 if(e.target.id==='closeStuEdit'){$('#stuEditModal').hidden=true;return}
-if(e.target.id==='saveStuEditBtn'){fetch(API+'/api/manage/profile',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({full_name:$('#spName').value,phone:$('#spPhone').value,city:$('#spCity').value,qualification:$('#spQual').value,specialization:$('#spSpec').value,portfolio_url:$('#spPort').value,bio:$('#spBio').value})}).then(r=>r.json()).then(d=>{stuProfile=d;$('#stuEditModal').hidden=true;$('#stuProfileModal').hidden=false;renderStuProfile();toast('Profile updated!')});return}
+if(e.target.id==='saveStuEditBtn'){fetch(API+'/api/manage/profile',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({full_name:$('#spName').value,phone:$('#spPhone').value,city:$('#spCity').value,qualification:$('#spQual').value,specialization:$('#spSpec').value,portfolio_url:$('#spPort').value,bio:$('#spBio').value})}).then(r=>r.json()).then(d=>{stuProfile=d;$('#stuEditModal').hidden=true;$('#stuProfileModal').hidden=false;const yrCh=syncStudentYear();renderStuProfile();if(yrCh)fetchStuTablesAndSlots();else renderStuTimetableGrid();toast('Profile updated!')});return}
 const vq=e.target.closest('[data-vq]');if(vq){const sel=vq.dataset.vq,cor=vq.dataset.vqcor,ok=sel===cor,wsecs=Math.max(1,Math.round((Date.now()-activeVidMeta.startTs)/1000));fetch(API+'/api/manage/student/video-performance',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({year:stuYear,subject:activeVidMeta.subject,lecture_id:activeVidMeta.lectureId,lecture_title:activeVidMeta.title,video_asset_id:activeVidMeta.assetId,question_index:1,question_text:vq.dataset.vqtxt,selected_option:sel,correct_option:cor,is_correct:ok,watch_seconds:wsecs})}).then(r=>r.json()).then(d=>{if($('#svQuizMsg'))$('#svQuizMsg').textContent=(ok?'✅ Correct! ':'ℹ️ Saved! ')+'Recorded in your Video Performance table ('+d.watch_display+').';fetchStuTablesAndSlots();});return}
 const pv=e.target.closest('[data-spv]');if(pv){openVideoPlayer(pv.dataset.spv,pv.dataset.tlt);return}
 if(e.target.closest('#svclose')){$('#svid').pause();$('#svid').removeAttribute('src');$('#svv').hidden=true;return}

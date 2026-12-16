@@ -61,6 +61,7 @@ class StudentSignup(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     college: str = Field(min_length=2, max_length=150)
     department: str = Field(min_length=1, max_length=100)
+    year: str = Field(default="FE", max_length=20)
     division: str = Field(min_length=1, max_length=10)
     roll_number: str = Field(min_length=1, max_length=20)
     email: str
@@ -85,6 +86,21 @@ class LoginIn(BaseModel):
     role: Literal["student", "admin"]
     identifier: str = Field(min_length=1, max_length=255)
     password: str = Field(min_length=1, max_length=128)
+
+
+def _normalize_year(val: str | None) -> str:
+    s = (val or "").strip().upper()
+    if not s:
+        return "FE"
+    for code, tokens in (
+        ("BE", ("BE", "B.E", "BTECH", "B.TECH", "BY", "BT", "FINAL", "FOURTH", "4TH")),
+        ("TE", ("TE", "T.E", "TY", "THIRD", "3RD")),
+        ("SE", ("SE", "S.E", "SY", "SECOND", "2ND")),
+        ("FE", ("FE", "F.E", "FY", "FIRST", "1ST")),
+    ):
+        if any(t in s for t in tokens):
+            return code
+    return s[:10] if s in {"FE", "SE", "TE", "BE"} else "FE"
 
 
 def _is_hod(user) -> bool:
@@ -139,7 +155,9 @@ def signup_student(b: StudentSignup, db: Session = Depends(get_db)):
         Student.division == b.division, Student.roll_number == b.roll_number,
     )):
         raise HTTPException(409, "This roll number is already registered in this division.")
-    s = Student(**b.model_dump(exclude={"password"}), password_hash=hash_password(b.password))
+    data = b.model_dump(exclude={"password"})
+    data["year"] = _normalize_year(b.year)
+    s = Student(**data, password_hash=hash_password(b.password))
     db.add(s)
     db.commit()
     db.refresh(s)

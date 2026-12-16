@@ -26,7 +26,7 @@ from .db import (
     PublishedLecture, StaffAllocation, StaffInstruction, Student,
     StudentAttendance, StudentSubmission, SubjectLectureLog, SubjectProject,
     SubjectSyllabusUnit, TimetableImage, UserProfile, UserProfilePhoto, engine,
-    get_db,
+    ensure_student_year_column, get_db,
 )
 from .lectures import _decode_user
 from .staff_tables import (
@@ -68,7 +68,32 @@ def _ensure():
     global _tables_ok
     if not _tables_ok:
         Base.metadata.create_all(bind=engine)
+        ensure_student_year_column()
         _tables_ok = True
+
+
+def _normalize_year(val: str | None, fallback: str = "FE") -> str:
+    s = (val or "").strip().upper()
+    if not s:
+        return fallback
+    for code, tokens in (
+        ("BE", ("BE", "B.E", "BTECH", "B.TECH", "BY", "BT", "FINAL", "FOURTH", "4TH")),
+        ("TE", ("TE", "T.E", "TY", "THIRD", "3RD")),
+        ("SE", ("SE", "S.E", "SY", "SECOND", "2ND")),
+        ("FE", ("FE", "F.E", "FY", "FIRST", "1ST")),
+    ):
+        if any(t in s for t in tokens):
+            return code
+    return s[:10] if s in YEAR_SET else fallback
+
+
+def _student_year(db: Session, student: Student) -> str:
+    ext = db.scalar(select(UserProfile).where(UserProfile.role == "student", UserProfile.user_id == student.id))
+    if ext and ext.qualification:
+        parsed = _normalize_year(ext.qualification, "")
+        if parsed in YEAR_SET:
+            return parsed
+    return _normalize_year(getattr(student, "year", "FE"), "FE")
 
 
 def _admin(authorization: str = Header(default=""), db: Session = Depends(get_db)) -> Admin:
@@ -172,6 +197,7 @@ def student_overview(student: Student = Depends(_student), db: Session = Depends
             "roll_number": student.roll_number,
             "college": student.college,
             "department": student.department,
+            "year": _student_year(db, student),
             "division": student.division,
             "email": student.email,
         },
@@ -610,6 +636,7 @@ def get_profile(authorization: str = Header(default=""), db: Session = Depends(g
             "email": user.email,
             "college": user.college,
             "department": user.department,
+            "year": _student_year(db, user),
             "division": user.division,
             "roll_number": user.roll_number,
             "photo_url": photo,
@@ -639,6 +666,10 @@ def save_profile(b: ProfileUpdateIn, authorization: str = Header(default=""), db
         user.name = b.full_name.strip()[:100]
     if role == "admin" and b.phone.strip():
         user.phone = b.phone.strip()[:20]
+    if role == "student":
+        parsed_yr = _normalize_year(b.qualification, "")
+        if parsed_yr in YEAR_SET:
+            user.year = parsed_yr
     ext = db.scalar(select(UserProfile).where(UserProfile.role == role, UserProfile.user_id == user.id))
     if not ext:
         ext = UserProfile(role=role, user_id=user.id)
@@ -1013,14 +1044,14 @@ def student_my_dynamic_tables(student: Student = Depends(_student), db: Session 
 
 @router.get("/student/timetable-slots")
 def student_timetable_slots(
-    year: str = Query(default="FE"),
+    year: str = Query(default=""),
     student: Student = Depends(_student),
     db: Session = Depends(get_db),
 ):
     _ensure()
     s_dept = _dept_code(student.department)
     s_div = (student.division or "A").strip().upper()
-    yr = (year or "FE").strip().upper()
+    yr = _normalize_year(year, _student_year(db, student)) if (year or "").strip() else _student_year(db, student)
     rows = db.scalars(
         select(HodSlotAllotment).where(
             HodSlotAllotment.college == student.college,

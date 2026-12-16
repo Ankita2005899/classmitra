@@ -7,14 +7,14 @@ from app.main import app
 client = TestClient(app)
 
 
-def _signup_admin(name="Staff Teacher", email="staff1@demo.edu", emp="EMP501", dept="COMP"):
+def _signup_admin(name="Staff Teacher", email="staff1@demo.edu", emp="EMP501", dept="COMP", designation="Assistant Professor"):
     r = client.post(
         "/api/auth/signup/admin",
         json={
             "name": name,
             "employee_id": emp,
             "college": "Demo Engineering College",
-            "designation": "Assistant Professor",
+            "designation": designation,
             "departments": dept,
             "email": email,
             "password": "Password123!",
@@ -26,13 +26,14 @@ def _signup_admin(name="Staff Teacher", email="staff1@demo.edu", emp="EMP501", d
     return tok, me
 
 
-def _signup_student(name="Riya Sharma", email="riya@demo.edu", roll="21", dept="COMP", div="A"):
+def _signup_student(name="Riya Sharma", email="riya@demo.edu", roll="21", dept="COMP", div="A", year="FE"):
     r = client.post(
         "/api/auth/signup/student",
         json={
             "name": name,
             "college": "Demo Engineering College",
             "department": dept,
+            "year": year,
             "division": div,
             "roll_number": roll,
             "email": email,
@@ -764,6 +765,45 @@ def test_student_2_tables_profile_setup_and_hod_dashboard():
     assert dep2.status_code == 201 and "share.streamlit.io/deploy" in dep2.json()["cloud_deploy_url"]
 
 
+def test_student_year_locked_to_signup_and_no_year_switcher():
+    """Student timetable stays locked to account year+division with no FY/SY/TY/BE switcher."""
+    tok_hod, _ = _signup_admin(name="HOD Yr", email="hod.yr@college.edu", emp="HOD901", designation="Head of Department")
+    tok_t, _ = _signup_admin(name="Prof Yr", email="prof.yr@college.edu", emp="EMP901", designation="Teacher")
+    tok_te, _ = _signup_student(name="TE Student", email="te.stu@college.edu", roll="91", div="B", year="TE")
 
+    # Profile and overview expose the student's signup year
+    prof = client.get("/api/manage/profile", headers={"Authorization": f"Bearer {tok_te}"}).json()
+    ov = client.get("/api/manage/student/overview", headers={"Authorization": f"Bearer {tok_te}"}).json()
+    assert prof["year"] == "TE" and ov["student"]["year"] == "TE"
 
+    # Allot one slot for FE Div B and one slot for TE Div B
+    client.post(
+        "/api/manage/hod/allot-slot",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+        json={
+            "department": "COMP", "year": "FE", "division": "B",
+            "day_of_week": "Monday", "time_slot": "09:00-10:00",
+            "subject": "FE Subject Only", "staff_email": "prof.yr@college.edu",
+        },
+    )
+    client.post(
+        "/api/manage/hod/allot-slot",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+        json={
+            "department": "COMP", "year": "TE", "division": "B",
+            "day_of_week": "Tuesday", "time_slot": "09:00-10:00",
+            "subject": "DBMS TE Subject", "staff_email": "prof.yr@college.edu",
+        },
+    )
+
+    # Default timetable-slots call resolves directly to the student's signup year (TE Div B)
+    slots = client.get("/api/manage/student/timetable-slots", headers={"Authorization": f"Bearer {tok_te}"}).json()
+    subjects = {s["subject"] for s in slots}
+    assert "DBMS TE Subject" in subjects and "FE Subject Only" not in subjects
+
+    # Frontend UI has Year selector on login signup, and no year dropdown on student.html
+    stu_html = client.get("/student.html").text
+    login_html = client.get("/login.html").text
+    assert 'id="stuTtYear"' not in stu_html and 'id="syr"' not in stu_html
+    assert "sel('yr','Year'" in login_html
 
