@@ -421,7 +421,7 @@ function renderSubjectWorkspace(){
     ${openSylUnit===u.unit_number?`<div class="syl-sub"><b>Subtopics:</b><br>${(u.subtopics||[]).map(x=>'• '+esc(x)).join('<br>')}</div>`:''}
   </div>`).join('');
 
-  const logsHtml=(d.lecture_logs||[]).length?(d.lecture_logs||[]).map(l=>`<tr><td><b>${esc(l.lecture_date)}</b> · ${esc(l.day_of_week)}</td><td>${esc(l.time_slot)}</td><td>${esc(l.topic_taught||'Covered lecture')}</td><td><span class="lec-pill">👥 ${l.present_count}/${l.total_students} Present</span></td></tr>`).join(''):'<tr><td colspan="4">No held lectures logged for this subject yet.</td></tr>';
+  const logsHtml=(d.lecture_logs||[]).length?(d.lecture_logs||[]).map(l=>`<tr><td><b>${esc(l.lecture_date)}</b> · ${esc(l.day_of_week)}</td><td>${esc(l.time_slot)}</td><td>${esc(l.topic_taught||'Covered lecture')}</td><td><span class="lec-pill">👥 ${l.present_count}/${l.total_students} Marked by Teacher</span></td></tr>`).join(''):'<tr><td colspan="4">No held lectures logged for this subject yet.</td></tr>';
 
   let tabBody='';
   const tTok=tok();
@@ -492,8 +492,8 @@ function renderSubjectWorkspace(){
       </aside>
       <div class="subj-mid">
         <div class="subj-hist-box">
-          <h3 style="margin-bottom:6px">Lectures Held History (Day, Timing &amp; Students Present)</h3>
-          <div class="tt-table-wrap"><table class="tt-table"><thead><tr><th>Date &amp; Day</th><th>Timing</th><th>Topic</th><th>Present Students</th></tr></thead><tbody>${logsHtml}</tbody></table></div>
+          <h3 style="margin-bottom:6px">Lectures Held History (Day, Timing &amp; Attendance · View Only)</h3>
+          <div class="tt-table-wrap"><table class="tt-table"><thead><tr><th>Date &amp; Day</th><th>Timing</th><th>Topic</th><th>Attendance (Teacher Only)</th></tr></thead><tbody>${logsHtml}</tbody></table></div>
         </div>
         <div class="subj-tab-box">${tabBody}</div>
       </div>

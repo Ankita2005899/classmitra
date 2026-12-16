@@ -484,25 +484,41 @@ def admin_submissions(scope: str = Query(default="mine"), admin: Admin = Depends
 
 
 @router.get("/admin/students")
-def admin_students_by_div(department: str = "", division: str = "", admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
-    """Real registered students in this college (filtered by dept/division if given) + attendance & submission counts."""
+def admin_students_by_div(
+    department: str = "",
+    year: str = "",
+    division: str = "",
+    subject: str = "",
+    admin: Admin = Depends(_admin),
+    db: Session = Depends(get_db),
+):
+    """Real registered students in this college (filtered by dept/year/division) + attendance & submission counts."""
     students = db.scalars(select(Student).where(Student.college == admin.college).order_by(Student.roll_number)).all()
     d_target = _dept_code(department) if department else ""
+    y_target = _normalize_year(year, "") if (year or "").strip() else ""
     dv_target = division.strip().upper()
+    subj_target = (subject or "").strip().lower()
     out = []
     for s in students:
         if d_target and _dept_code(s.department) != d_target:
+            continue
+        s_yr = _student_year(db, s)
+        if y_target and s_yr != y_target:
             continue
         if dv_target and s.division.upper() != dv_target:
             continue
         atts = db.scalars(select(StudentAttendance).where(StudentAttendance.student_id == s.id)).all()
         tot_p = sum(a.present_count for a in atts)
         tot_c = sum(a.total_count for a in atts)
+        subj_row = next((a for a in atts if a.subject.strip().lower() == subj_target), None) if subj_target else None
+        sp = subj_row.present_count if subj_row else 0
+        st = subj_row.total_count if subj_row else 0
         sub_cnt = len(db.scalars(select(StudentSubmission).where(StudentSubmission.student_id == s.id)).all())
         out.append({
             "id": s.id, "roll_number": s.roll_number, "name": s.name, "department": s.department,
-            "division": s.division, "email": s.email,
+            "year": s_yr, "division": s.division, "email": s.email,
             "present": tot_p, "total": tot_c, "pct": round(tot_p * 100 / tot_c) if tot_c else 0,
+            "subject_present": sp, "subject_total": st, "subject_pct": round(sp * 100 / st) if st else 0,
             "submissions_count": sub_cnt,
         })
     return out
@@ -1730,13 +1746,11 @@ def subject_workspace_overview(
     # Auto-seed an initial realistic lecture log if HOD/staff allotted this slot and zero logs exist yet
     if not logs and slot_rows:
         s0 = slot_rows[0]
-        total_stu = len(
-            db.scalars(
-                select(Student).where(
-                    Student.college == user.college, Student.department == user.department if role == "student" else Student.division == div
-                )
-            ).all()
-        )
+        class_students = [
+            st for st in db.scalars(select(Student).where(Student.college == user.college, Student.division == div)).all()
+            if _dept_code(st.department) == dept and _student_year(db, st) == yr
+        ]
+        total_stu = len(class_students)
         seed_log = SubjectLectureLog(
             admin_id=s0.staff_admin_id,
             teacher_name=s0.staff_name,
@@ -1837,6 +1851,32 @@ def subject_workspace_overview(
         .order_by(SubjectProject.id.desc())
     ).all()
 
+    student_roster = []
+    if role == "admin":
+        roster_students = db.scalars(
+            select(Student).where(Student.college == user.college, Student.division == div).order_by(Student.roll_number)
+        ).all()
+        subj_lower = subj.lower()
+        for st in roster_students:
+            if _dept_code(st.department) != dept or _student_year(db, st) != yr:
+                continue
+            st_att = db.scalars(select(StudentAttendance).where(StudentAttendance.student_id == st.id)).all()
+            s_row = next((a for a in st_att if a.subject.strip().lower() == subj_lower), None)
+            sp = s_row.present_count if s_row else 0
+            st_tot = s_row.total_count if s_row else 0
+            student_roster.append({
+                "id": st.id,
+                "roll_number": st.roll_number,
+                "name": st.name,
+                "department": st.department,
+                "year": yr,
+                "division": st.division,
+                "email": st.email,
+                "subject_present": sp,
+                "subject_total": st_tot,
+                "subject_pct": round(sp * 100 / st_tot) if st_tot else 0,
+            })
+
     return {
         "subject": subj,
         "department": dept,
@@ -1845,6 +1885,7 @@ def subject_workspace_overview(
         "college": user.college,
         "teacher_name": teacher_name,
         "schedule_slots": sched_slots,
+        "student_roster": student_roster,
         "lecture_logs": [
             {
                 "id": l.id,

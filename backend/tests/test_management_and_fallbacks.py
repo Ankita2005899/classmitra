@@ -807,3 +807,42 @@ def test_student_year_locked_to_signup_and_no_year_switcher():
     assert 'id="stuTtYear"' not in stu_html and 'id="syr"' not in stu_html
     assert "sel('yr','Year'" in login_html
 
+
+def test_subject_present_only_editable_by_teacher():
+    """Student cannot edit/mark Present in student section; Teacher marks Present per subject."""
+    tok_t, _ = _signup_admin(name="Prof DBMS", email="prof.dbms@college.edu", emp="EMP902", dept="AIDS", designation="Teacher")
+    tok_s, _ = _signup_student(name="Kabir Test", email="kabir.test@college.edu", roll="301", dept="AI & Data Science", div="A", year="TE")
+    stu_id = client.get("/api/manage/profile", headers={"Authorization": f"Bearer {tok_s}"}).json()["id"]
+
+    # Student attempts to mark attendance or post lecture log -> strictly rejected (401)
+    assert client.post(
+        "/api/manage/admin/attendance",
+        headers={"Authorization": f"Bearer {tok_s}"},
+        json={"student_id": stu_id, "subject": "Database Management Systems", "present_delta": 1, "total_delta": 1},
+    ).status_code == 401
+    assert client.post(
+        "/api/manage/subject/lecture-log",
+        headers={"Authorization": f"Bearer {tok_s}"},
+        json={"subject": "Database Management Systems", "department": "AIDS", "year": "TE", "division": "A", "present_count": 1},
+    ).status_code == 401
+
+    # Student subject overview hides editable student_roster; student UI has view-only history
+    stu_ov = client.get("/api/manage/subject/overview?subject=Database+Management+Systems&year=TE", headers={"Authorization": f"Bearer {tok_s}"}).json()
+    assert stu_ov["student_roster"] == []
+    assert "View Only" in client.get("/student.html").text
+    assert "data-subjattp" in client.get("/admin.html").text
+
+    # Teacher subject overview includes the enrolled student roster, and teacher marks +1 Present for that subject
+    adm_ov = client.get("/api/manage/subject/overview?subject=Database+Management+Systems&department=AIDS&year=TE&division=A", headers={"Authorization": f"Bearer {tok_t}"}).json()
+    assert any(r["roll_number"] == "301" and r["subject_present"] == 0 for r in adm_ov["student_roster"])
+
+    mk = client.post(
+        "/api/manage/admin/attendance",
+        headers={"Authorization": f"Bearer {tok_t}"},
+        json={"student_id": stu_id, "roll_number": "301", "student_name": "Kabir Test", "department": "AIDS", "year": "TE", "division": "A", "subject": "Database Management Systems", "present_delta": 1, "total_delta": 1},
+    )
+    assert mk.status_code == 200 and mk.json()["present"] == 1
+    adm_ov2 = client.get("/api/manage/subject/overview?subject=Database+Management+Systems&department=AIDS&year=TE&division=A", headers={"Authorization": f"Bearer {tok_t}"}).json()
+    assert any(r["roll_number"] == "301" and r["subject_present"] == 1 and r["subject_pct"] == 100 for r in adm_ov2["student_roster"])
+
+
