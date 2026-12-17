@@ -846,3 +846,95 @@ def test_subject_present_only_editable_by_teacher():
     assert any(r["roll_number"] == "301" and r["subject_present"] == 1 and r["subject_pct"] == 100 for r in adm_ov2["student_roster"])
 
 
+def test_targeted_announcements_popup_claims_and_5min_expiry():
+    """Announcements target Student/Teacher/HOD by Year, record Accept/Claim/Close in announcement_responses, deliver claim reasons to sender, and auto-expire after 5 min."""
+    from datetime import timedelta
+    from sqlalchemy import inspect as sa_inspect
+    from app.db import ClassAnnouncement, SessionLocal, engine, _now
+
+    tok_hod, _ = _signup_admin(name="HOD Ann", email="hod.ann@college.edu", emp="HOD950", dept="AIDS", designation="Head of Department")
+    tok_fe_t, _ = _signup_admin(name="FE Prof", email="fe.prof@college.edu", emp="EMP951", dept="AIDS", designation="Teacher")
+    tok_te_t, _ = _signup_admin(name="TE Prof", email="te.prof@college.edu", emp="EMP952", dept="AIDS", designation="Teacher")
+    tok_fe_s, _ = _signup_student(name="FE Stu", email="fe.stu@college.edu", roll="151", dept="AI & Data Science", div="A", year="FE")
+    tok_te_s1, _ = _signup_student(name="TE Stu1", email="te1.stu@college.edu", roll="351", dept="AI & Data Science", div="A", year="TE")
+    tok_te_s2, _ = _signup_student(name="TE Stu2", email="te2.stu@college.edu", roll="352", dept="AI & Data Science", div="B", year="TE")
+
+    # Allocate FE Prof strictly to FE and TE Prof strictly to TE
+    assert client.post("/api/manage/admin/staff", headers={"Authorization": f"Bearer {tok_hod}"}, json={
+        "staff_email": "fe.prof@college.edu", "subject": "FDS FE", "department": "AIDS", "year": "FE", "division": "A",
+    }).status_code == 201
+    assert client.post("/api/manage/admin/staff", headers={"Authorization": f"Bearer {tok_hod}"}, json={
+        "staff_email": "te.prof@college.edu", "subject": "ML TE", "department": "AIDS", "year": "TE", "division": "A",
+    }).status_code == 201
+
+    # 1. HOD sends announcement specifically to TE Students
+    a_stu = client.post("/api/manage/announcements", headers={"Authorization": f"Bearer {tok_hod}"}, json={
+        "category": "Urgent", "title": "TE Project Review", "body": "Bring SYNOPSIS at 11:30 AM.",
+        "target_role": "student", "target_department": "AIDS", "target_year": "TE", "target_division": "ALL",
+    })
+    assert a_stu.status_code == 201
+    ann_id = a_stu.json()["id"]
+    assert a_stu.json()["seconds_left"] > 0
+
+    assert any(x["id"] == ann_id and x["already_responded"] is False for x in client.get("/api/manage/announcements", headers={"Authorization": f"Bearer {tok_te_s1}"}).json())
+    assert not any(x["id"] == ann_id for x in client.get("/api/manage/announcements", headers={"Authorization": f"Bearer {tok_fe_s}"}).json())
+    assert not any(x["id"] == ann_id for x in client.get("/api/manage/announcements?mode=inbox", headers={"Authorization": f"Bearer {tok_te_t}"}).json())
+
+    # 2. TE Stu1 Accepts, TE Stu2 Claims with a reason -> counts + reason stored in announcement_responses & sent to HOD sender dashboard
+    r_acc = client.post(f"/api/manage/announcements/{ann_id}/respond", headers={"Authorization": f"Bearer {tok_te_s1}"}, json={"action": "accept"})
+    assert r_acc.status_code == 200 and r_acc.json()["accepted_count"] == 1 and r_acc.json()["already_responded"] is True
+
+    r_clm = client.post(
+        f"/api/manage/announcements/{ann_id}/respond",
+        headers={"Authorization": f"Bearer {tok_te_s2}"},
+        json={"action": "claim", "claim_reason": "Our lab batch overlaps at 11:30 AM"},
+    )
+    assert r_clm.status_code == 200 and r_clm.json()["accepted_count"] == 1 and r_clm.json()["claimed_count"] == 1
+
+    # Appears only once: TE Stu1 now sees already_responded == True
+    te1_item = next(x for x in client.get("/api/manage/announcements", headers={"Authorization": f"Bearer {tok_te_s1}"}).json() if x["id"] == ann_id)
+    assert te1_item["already_responded"] is True and te1_item["accepted_count"] == 1 and te1_item["claimed_count"] == 1
+
+    # Sender (HOD) sees exact claim reason & counts on sender dashboard
+    hod_sent = next(x for x in client.get("/api/manage/announcements?mode=sent", headers={"Authorization": f"Bearer {tok_hod}"}).json() if x["id"] == ann_id)
+    assert hod_sent["accepted_count"] == 1 and hod_sent["claimed_count"] == 1
+    assert any("overlaps at 11:30 AM" in c["claim_reason"] and c["responder_name"] == "TE Stu2" for c in hod_sent["claims"])
+
+    # 3. Teacher target by Year: HOD targets TE Teachers -> TE Prof receives it, FE Prof does NOT
+    a_tch = client.post("/api/manage/announcements", headers={"Authorization": f"Bearer {tok_hod}"}, json={
+        "category": "Notice", "title": "TE Staff Meeting", "body": "TE coordination meeting in HOD cabin.",
+        "target_role": "teacher", "target_department": "AIDS", "target_year": "TE",
+    })
+    assert a_tch.status_code == 201
+    tch_id = a_tch.json()["id"]
+    assert any(x["id"] == tch_id for x in client.get("/api/manage/announcements?mode=inbox", headers={"Authorization": f"Bearer {tok_te_t}"}).json())
+    assert not any(x["id"] == tch_id for x in client.get("/api/manage/announcements?mode=inbox", headers={"Authorization": f"Bearer {tok_fe_t}"}).json())
+    # Close ('X') marks already_responded True cleanly
+    r_cls = client.post(f"/api/manage/announcements/{tch_id}/respond", headers={"Authorization": f"Bearer {tok_te_t}"}, json={"action": "close"})
+    assert r_cls.status_code == 200 and r_cls.json()["closed_count"] == 1
+
+    # 4. Teacher -> HOD target
+    a_hod = client.post("/api/manage/announcements", headers={"Authorization": f"Bearer {tok_te_t}"}, json={
+        "category": "Notice", "title": "Lab Equipment Needed", "body": "Requesting 5 GPUs for TE lab.",
+        "target_role": "hod", "target_department": "AIDS",
+    })
+    assert a_hod.status_code == 201
+    hod_inbox_ids = [x["id"] for x in client.get("/api/manage/announcements?mode=inbox", headers={"Authorization": f"Bearer {tok_hod}"}).json()]
+    assert a_hod.json()["id"] in hod_inbox_ids
+
+    # 5. After 5 minutes (expires_at in the past), announcement automatically disappears from every recipient dashboard
+    with SessionLocal() as db:
+        row = db.get(ClassAnnouncement, ann_id)
+        row.expires_at = _now() - timedelta(seconds=10)
+        db.commit()
+    assert not any(x["id"] == ann_id for x in client.get("/api/manage/announcements", headers={"Authorization": f"Bearer {tok_te_s1}"}).json())
+
+    # 6. DB table & static UI wiring checks
+    assert "announcement_responses" in set(sa_inspect(engine).get_table_names())
+    assert "announcement_popup.js" in client.get("/student.html").text
+    assert "annTargetRole" in client.get("/admin.html").text and "announcement_popup.js" in client.get("/admin.html").text
+    assert "hodAnnRole" in client.get("/hod.html").text and "announcement_popup.js" in client.get("/hod.html").text
+    assert "cmAnnAcceptBtn" in client.get("/static/announcement_popup.js").text
+
+
+

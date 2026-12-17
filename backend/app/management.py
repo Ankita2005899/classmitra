@@ -11,7 +11,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import zipfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile
@@ -22,11 +22,11 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import (
-    Admin, Base, ClassAnnouncement, HodSlotAllotment, LessonFile,
+    Admin, AnnouncementResponse, Base, ClassAnnouncement, HodSlotAllotment, LessonFile,
     PublishedLecture, StaffAllocation, StaffInstruction, Student,
     StudentAttendance, StudentSubmission, SubjectLectureLog, SubjectProject,
     SubjectSyllabusUnit, TimetableImage, UserProfile, UserProfilePhoto, engine,
-    ensure_student_year_column, get_db,
+    ensure_announcement_columns, ensure_student_year_column, get_db,
 )
 from .lectures import _decode_user
 from .staff_tables import (
@@ -69,7 +69,21 @@ def _ensure():
     if not _tables_ok:
         Base.metadata.create_all(bind=engine)
         ensure_student_year_column()
+        ensure_announcement_columns()
         _tables_ok = True
+
+
+def _as_utc(dt: datetime | None) -> datetime:
+    if not dt:
+        return _now()
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _is_hod_admin(admin: Admin) -> bool:
+    d = (getattr(admin, "designation", "") or "").strip().lower()
+    return "hod" in d or "head of department" in d or "head of dept" in d
 
 
 def _normalize_year(val: str | None, fallback: str = "FE") -> str:
@@ -764,23 +778,166 @@ class AnnouncementIn(BaseModel):
     title: str = ""
     body: str
     scope: str = "ALL"
+    target_role: str = "student"
+    target_department: str = ""
+    target_year: str = "ALL"
+    target_division: str = "ALL"
+    ttl_minutes: int = 5
 
 
-def _ann_out(a: ClassAnnouncement) -> dict:
-    return {
+class AnnouncementRespondIn(BaseModel):
+    action: str
+    claim_reason: str = ""
+
+
+def _teacher_dept_codes(db: Session, admin: Admin) -> set[str]:
+    codes = {_dept_code(p) for p in re.split(r"[,;/]+", admin.departments or "") if p.strip()}
+    for a in db.scalars(select(StaffAllocation).where(StaffAllocation.admin_id == admin.id)).all():
+        if a.department and a.department != "ALL":
+            codes.add(_dept_code(a.department))
+    for s in db.scalars(select(HodSlotAllotment).where(HodSlotAllotment.staff_admin_id == admin.id)).all():
+        if s.department:
+            codes.add(_dept_code(s.department))
+    return codes
+
+
+def _teacher_teaches_year(db: Session, admin: Admin, year_code: str) -> bool:
+    if not year_code or year_code == "ALL":
+        return True
+    has_alloc = db.scalar(
+        select(StaffAllocation).where(
+            StaffAllocation.admin_id == admin.id,
+            StaffAllocation.year.in_([year_code, "ALL"]),
+        )
+    )
+    if has_alloc:
+        return True
+    has_slot = db.scalar(
+        select(HodSlotAllotment).where(
+            HodSlotAllotment.staff_admin_id == admin.id,
+            HodSlotAllotment.year == year_code,
+        )
+    )
+    return bool(has_slot)
+
+
+def _ann_matches_user(a: ClassAnnouncement, role: str, user, db: Session) -> bool:
+    trole = (getattr(a, "target_role", "") or "student").strip().lower()
+    tdept = (getattr(a, "target_department", "") or "ALL").strip().upper()
+    tyr = (getattr(a, "target_year", "") or "ALL").strip().upper()
+    tdiv = (getattr(a, "target_division", "") or "ALL").strip().upper()
+    # Fallback parse from legacy scope if target fields are generic ALL
+    sc_parts = [p.strip().upper() for p in (a.scope or "ALL").split("-") if p.strip()]
+    if tdept == "ALL" and sc_parts and sc_parts[0] != "ALL":
+        tdept = sc_parts[0]
+        if tyr == "ALL" and len(sc_parts) > 1:
+            tyr = sc_parts[1]
+        if tdiv == "ALL" and len(sc_parts) > 2:
+            tdiv = sc_parts[2]
+
+    if role == "student":
+        if trole not in ("student", "all"):
+            return False
+        if tdept not in ("ALL", "") and tdept != _dept_code(user.department):
+            return False
+        if tyr not in ("ALL", "") and tyr != _student_year(db, user):
+            return False
+        if tdiv not in ("ALL", "") and tdiv != (user.division or "A").upper():
+            return False
+        return True
+
+    viewer_role = "hod" if _is_hod_admin(user) else "teacher"
+    if trole not in (viewer_role, "all"):
+        return False
+    if tdept not in ("ALL", "") and tdept not in _teacher_dept_codes(db, user):
+        return False
+    if viewer_role == "teacher" and tyr not in ("ALL", ""):
+        return _teacher_teaches_year(db, user, tyr)
+    return True
+
+
+def _ann_out(
+    a: ClassAnnouncement,
+    db: Session,
+    viewer_role: str = "",
+    viewer_user=None,
+    include_claims: bool = False,
+) -> dict:
+    now_utc = _now()
+    created_utc = _as_utc(a.created_at)
+    exp_utc = _as_utc(a.expires_at) if getattr(a, "expires_at", None) else (created_utc + timedelta(minutes=5))
+    seconds_left = max(0, int((exp_utc - now_utc).total_seconds()))
+    resps = db.scalars(
+        select(AnnouncementResponse)
+        .where(AnnouncementResponse.announcement_id == a.id)
+        .order_by(AnnouncementResponse.id.desc())
+    ).all()
+    acc_cnt = sum(1 for r in resps if r.action == "accept")
+    clm_cnt = sum(1 for r in resps if r.action == "claim")
+    cls_cnt = sum(1 for r in resps if r.action == "close")
+
+    my_resp = None
+    if viewer_user is not None:
+        r_key = "student" if viewer_role == "student" else ("hod" if _is_hod_admin(viewer_user) else "teacher")
+        my_resp = next(
+            (r for r in resps if r.responder_user_id == viewer_user.id and r.responder_role == r_key),
+            None,
+        )
+
+    trole = (getattr(a, "target_role", "") or "student").lower()
+    tdept = getattr(a, "target_department", "") or "ALL"
+    tyr = getattr(a, "target_year", "") or "ALL"
+    tdiv = getattr(a, "target_division", "") or "ALL"
+
+    out = {
         "id": a.id,
+        "admin_id": a.admin_id,
         "author_name": a.author_name,
+        "author_role": getattr(a, "author_role", "") or "Staff",
         "category": a.category,
         "title": a.title,
         "body": a.body,
         "scope": a.scope,
-        "created_at": a.created_at.isoformat() if a.created_at else "",
+        "target_role": trole,
+        "target_department": tdept,
+        "target_year": tyr,
+        "target_division": tdiv,
+        "created_at": created_utc.isoformat(),
+        "expires_at": exp_utc.isoformat(),
+        "seconds_left": seconds_left,
+        "is_expired": seconds_left <= 0,
+        "accepted_count": acc_cnt,
+        "claimed_count": clm_cnt,
+        "closed_count": cls_cnt,
+        "my_action": my_resp.action if my_resp else "",
+        "my_claim_reason": my_resp.claim_reason if my_resp else "",
+        "already_responded": bool(my_resp),
+        "is_author": bool(viewer_user is not None and viewer_role == "admin" and a.admin_id == viewer_user.id),
+        "matches_my_inbox": bool(viewer_user is not None and seconds_left > 0 and _ann_matches_user(a, viewer_role, viewer_user, db)),
     }
+    if include_claims:
+        out["claims"] = [
+            {
+                "id": r.id,
+                "responder_role": r.responder_role,
+                "responder_name": r.responder_name,
+                "responder_identifier": r.responder_identifier,
+                "responder_department": r.responder_department,
+                "responder_year": r.responder_year,
+                "responder_division": r.responder_division,
+                "action": r.action,
+                "claim_reason": r.claim_reason,
+                "created_at": _as_utc(r.created_at).isoformat(),
+            }
+            for r in resps
+        ]
+    return out
 
 
 @router.get("/announcements")
 def list_announcements(
     scope: str = Query(default=""),
+    mode: str = Query(default=""),
     authorization: str = Header(default=""),
     db: Session = Depends(get_db),
 ):
@@ -792,66 +949,174 @@ def list_announcements(
         select(ClassAnnouncement)
         .where(ClassAnnouncement.college == user.college)
         .order_by(ClassAnnouncement.id.desc())
-        .limit(40)
+        .limit(60)
     ).all()
+
     if role == "student":
-        stu_dept = _dept_code(user.department)
-        stu_div = (user.division or "A").upper()
-        matched = []
+        out = []
         for r in rows:
-            sc = (r.scope or "ALL").upper()
-            if sc == "ALL":
-                matched.append(r)
-                continue
-            parts = sc.split("-")
-            if parts[0] != stu_dept:
-                continue
-            if len(parts) >= 3 and parts[2] != stu_div:
-                continue
-            matched.append(r)
-        return [_ann_out(r) for r in matched]
+            item = _ann_out(r, db, viewer_role=role, viewer_user=user, include_claims=False)
+            if not item["is_expired"] and item["matches_my_inbox"]:
+                out.append(item)
+        return out
+
+    mode_l = (mode or "").strip().lower()
     req_scope = (scope or "").strip().upper()
-    if req_scope and req_scope != "ALL":
-        rows = [
-            r for r in rows
-            if (r.scope or "ALL").upper() == "ALL"
-            or (req_scope + "-").startswith((r.scope or "ALL").upper() + "-")
-            or ((r.scope or "ALL").upper() + "-").startswith(req_scope + "-")
-        ]
-    return [_ann_out(r) for r in rows]
+    out = []
+    for r in rows:
+        item = _ann_out(r, db, viewer_role=role, viewer_user=user, include_claims=True)
+        if mode_l == "inbox":
+            if item["matches_my_inbox"]:
+                out.append(item)
+            continue
+        if mode_l == "sent":
+            if item["is_author"]:
+                out.append(item)
+            continue
+        # Default admin/HOD view: show own sent notices (with claims/counts) + active inbox notices
+        if not item["is_author"] and not item["matches_my_inbox"]:
+            continue
+        if req_scope and req_scope != "ALL" and not item["matches_my_inbox"]:
+            sc_u = (r.scope or "ALL").upper()
+            if sc_u != "ALL" and not (req_scope + "-").startswith(sc_u + "-") and not (sc_u + "-").startswith(req_scope + "-"):
+                continue
+        out.append(item)
+    return out
 
 
 @router.post("/announcements", status_code=201)
 def post_announcement(b: AnnouncementIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    _ensure()
     body_txt = (b.body or "").strip()[:2000]
     if not body_txt:
         raise HTTPException(422, "Please write the news or announcement details.")
     title_txt = (b.title or "").strip()[:160] or body_txt[:48]
     cat_txt = (b.category or "Notice").strip()[:40] or "Notice"
-    sc_txt = (b.scope or "ALL").strip().upper()[:60] or "ALL"
+    t_role = (b.target_role or "student").strip().lower()
+    if t_role not in ("student", "teacher", "hod", "all"):
+        t_role = "student"
+
+    sc_in = (b.scope or "ALL").strip().upper()[:60] or "ALL"
+    sc_parts = [p for p in sc_in.split("-") if p]
+    t_dept = _dept_code(b.target_department) if (b.target_department or "").strip() and b.target_department.strip().upper() != "ALL" else (
+        sc_parts[0] if sc_parts and sc_parts[0] != "ALL" else "ALL"
+    )
+    t_year = (b.target_year or "").strip().upper()
+    if not t_year:
+        t_year = sc_parts[1] if len(sc_parts) > 1 else "ALL"
+    if t_year not in ("ALL", "FE", "SE", "TE", "BE"):
+        t_year = _normalize_year(t_year, "ALL")
+    if t_role == "hod":
+        t_year = "ALL"
+
+    t_div = (b.target_division or "").strip().upper()
+    if not t_div:
+        t_div = sc_parts[2] if len(sc_parts) > 2 else "ALL"
+    if t_div not in ("ALL", "A", "B", "C", "D"):
+        t_div = "ALL"
+
+    if sc_in == "ALL" and t_dept != "ALL":
+        sc_txt = f"{t_dept}-{t_year}-{t_div}" if t_div != "ALL" else (f"{t_dept}-{t_year}" if t_year != "ALL" else t_dept)
+    else:
+        sc_txt = sc_in
+
+    created_at = _now()
+    ttl = max(1, min(60, int(b.ttl_minutes or 5)))
+    expires_at = created_at + timedelta(minutes=ttl)
     row = ClassAnnouncement(
         admin_id=admin.id,
         author_name=admin.name,
+        author_role=admin.designation or "Staff",
         college=admin.college,
         scope=sc_txt,
+        target_role=t_role,
+        target_department=t_dept,
+        target_year=t_year,
+        target_division=t_div,
         category=cat_txt,
         title=title_txt,
         body=body_txt,
-        created_at=_now(),
+        expires_at=expires_at,
+        created_at=created_at,
     )
     db.add(row)
     db.commit()
     db.refresh(row)
     try:
-        parts = sc_txt.split("-")
-        dep_p = parts[0] if parts and parts[0] else "ALL"
-        yr_p = parts[1] if len(parts) > 1 else "ALL"
-        dv_p = parts[2] if len(parts) > 2 else "ALL"
-        log_class_instruction(db, admin, "announcement", f"[{cat_txt}] {title_txt}", body_txt, department=dep_p, year=yr_p, division=dv_p, subject="General")
-        log_staff_work(db, admin, "post_announcement", f"[{cat_txt}] {title_txt}", department=dep_p, year=yr_p, division=dv_p)
+        log_class_instruction(db, admin, "announcement", f"[{cat_txt}] {title_txt}", body_txt, department=t_dept, year=t_year, division=t_div, subject="General")
+        log_staff_work(db, admin, "post_announcement", f"[{cat_txt}] {title_txt} ({t_role}/{t_year})", department=t_dept, year=t_year, division=t_div)
     except Exception:
         pass
-    return _ann_out(row)
+    return _ann_out(row, db, viewer_role="admin", viewer_user=admin, include_claims=True)
+
+
+@router.post("/announcements/{ann_id}/respond")
+def respond_to_announcement(
+    ann_id: int,
+    b: AnnouncementRespondIn,
+    authorization: str = Header(default=""),
+    db: Session = Depends(get_db),
+):
+    _ensure()
+    role, user = _decode_user(authorization, "", db)
+    if not user:
+        raise HTTPException(401, "Please log in first.")
+    ann = db.get(ClassAnnouncement, ann_id)
+    if not ann or ann.college != user.college:
+        raise HTTPException(404, "Announcement not found.")
+    act = (b.action or "").strip().lower()
+    if act not in ("accept", "claim", "close"):
+        raise HTTPException(422, "Action must be accept, claim, or close.")
+    reason = (b.claim_reason or "").strip()[:1000]
+    if act == "claim" and not reason:
+        raise HTTPException(422, "Please write the reason to claim this announcement.")
+
+    r_role = "student" if role == "student" else ("hod" if _is_hod_admin(user) else "teacher")
+    r_ident = user.roll_number if role == "student" else user.employee_id
+    r_dept = user.department if role == "student" else (user.departments or "ALL")
+    r_year = _student_year(db, user) if role == "student" else "ALL"
+    r_div = user.division if role == "student" else "ALL"
+
+    existing = db.scalar(
+        select(AnnouncementResponse).where(
+            AnnouncementResponse.announcement_id == ann.id,
+            AnnouncementResponse.responder_role == r_role,
+            AnnouncementResponse.responder_user_id == user.id,
+        )
+    )
+    if existing:
+        existing.action = act
+        if reason:
+            existing.claim_reason = reason
+        existing.created_at = _now()
+    else:
+        db.add(
+            AnnouncementResponse(
+                announcement_id=ann.id,
+                college=user.college,
+                responder_role=r_role,
+                responder_user_id=user.id,
+                responder_name=user.name,
+                responder_identifier=r_ident,
+                responder_department=r_dept,
+                responder_year=r_year,
+                responder_division=r_div,
+                action=act,
+                claim_reason=reason,
+                created_at=_now(),
+            )
+        )
+    db.commit()
+    info = _ann_out(ann, db, viewer_role=role, viewer_user=user, include_claims=False)
+    return {
+        "announcement_id": ann.id,
+        "action": act,
+        "claim_reason": reason,
+        "accepted_count": info["accepted_count"],
+        "claimed_count": info["claimed_count"],
+        "closed_count": info["closed_count"],
+        "already_responded": True,
+    }
 
 
 @router.delete("/announcements/{ann_id}")

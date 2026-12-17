@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .auth import router as auth_router
 from .config import get_settings
-from .db import Base, engine, ensure_student_year_column
+from .db import Base, engine, ensure_announcement_columns, ensure_student_year_column
 from .files import router as files_router
 from .lectures import router as lectures_router
 from .management import router as manage_router
@@ -24,6 +24,7 @@ async def lifespan(_app):
     try:
         Base.metadata.create_all(bind=engine)
         ensure_student_year_column()
+        ensure_announcement_columns()
     except Exception as err:  # the server still starts; login shows an error
         print("Database is not ready:", err)
     yield

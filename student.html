@@ -161,6 +161,7 @@ details p{margin-top:8px;color:var(--muted)}
 </style>
 <script src="static/theme.js"></script>
 <script src="static/timetable_board.js"></script>
+<script src="static/announcement_popup.js"></script>
 <script>
 (function(){try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');
 if(!u||!t||u.role!=='student'){location.replace('login.html');return}
@@ -176,6 +177,7 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 <button type="button" class="out-btn" id="logoutTriggerBtn">Log out</button>
 </header>
 <div class="trail-bar"><div class="trail-inner" id="navTrail" aria-label="Activity trail"></div></div>
+<div class="trail-bar" id="stuAnnStrip" hidden style="margin-top:6px"></div>
 <main id="app"></main>
 <div class="tv" id="stuProfileModal" hidden><div class="tbox" style="max-width:720px;padding:28px" role="dialog" aria-modal="true" aria-label="My Student Profile"><button class="x" id="closeStuProf" aria-label="Close">&times;</button><div id="stuProfileCard">Loading your personal profile…</div></div></div>
 <div class="tv" id="logoutConfirmModal" hidden><div class="tbox" style="max-width:420px;text-align:center;padding:26px" role="dialog" aria-modal="true" aria-label="Confirm Log Out"><button class="x" id="cancelLogoutX" aria-label="Close">&times;</button><h2 style="margin-bottom:6px">Confirm Log Out</h2><p class="sub" style="margin-bottom:18px">Are you sure you want to log out of your Student Dashboard?</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn ghost" id="cancelLogoutBtn">Stay Logged In</button><button type="button" class="btn" id="confirmLogoutBtn" style="background:var(--alert);color:#fff">Yes, Log Out</button></div></div></div>
@@ -276,12 +278,31 @@ async function fetchProfileAndNews(){
       fetch(API+'/api/manage/announcements',{headers:AH()}),
     ]);
     if(pr.ok){stuProfile=await pr.json();const yrCh=syncStudentYear();renderStuProfile();if(yrCh)fetchStuTablesAndSlots();else renderStuTimetableGrid()}
-    if(nr.ok){stuNews=await nr.json();renderStuNews()}
+    if(nr.ok){
+      stuNews=await nr.json();
+      renderStuAnnStrip();
+      renderStuNews();
+      if(window.ClassMitraAnnouncements)window.ClassMitraAnnouncements.feed(stuNews);
+    }
   }catch(e){}
+}
+function renderStuAnnStrip(){
+  const bx=$('#stuAnnStrip');if(!bx)return;
+  const now=Date.now();
+  const act=(stuNews||[]).filter(n=>!n.is_expired&&(!n.expires_at||new Date(n.expires_at).getTime()>now));
+  if(!act.length){bx.hidden=true;bx.innerHTML='';return}
+  bx.hidden=false;
+  bx.innerHTML=act.slice(0,2).map(n=>{
+    const left=n.expires_at?Math.max(0,Math.floor((new Date(n.expires_at).getTime()-now)/1000)):(n.seconds_left||0);
+    const fmt=window.ClassMitraAnnouncements?window.ClassMitraAnnouncements.fmtLeft(left):Math.ceil(left/60)+'m';
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;background:#fffaf0;border:1.5px solid #e8a317;border-radius:10px;padding:7px 14px;margin-bottom:4px;font-size:.84rem"><div><span class="tag" style="margin-right:6px">🔔 ${esc(n.category||'Notice')}</span><b>${esc(n.title)}</b> — ${esc(n.body)} <small style="color:var(--muted)">(By ${esc(n.author_name)} · ${esc(n.author_role||'Staff')})</small></div><div style="display:flex;gap:8px;align-items:center;font-weight:700;font-size:.78rem"><span class="lec-pill" style="margin:0">✅ ${n.accepted_count||0} · ✋ ${n.claimed_count||0}</span><span style="color:#7a5200">⏳ ${fmt}</span></div></div>`;
+  }).join('');
 }
 function renderStuNews(){
   const bx=$('#stuNewsList');if(!bx)return;
-  const dbRows=(stuNews||[]).map(n=>[n.category||'Notice',n.title,n.body,n.author_name,n.scope,n.created_at]);
+  const now=Date.now();
+  const activeDb=(stuNews||[]).filter(n=>!n.is_expired&&(!n.expires_at||new Date(n.expires_at).getTime()>now));
+  const dbRows=activeDb.map(n=>[n.category||'Notice',n.title,n.body,n.author_name,n.scope,n.created_at]);
   const combined=dbRows.length?dbRows:NEWS.map(n=>[n[0],n[1],n[2],'ClassMitra Portal','ALL','']);
   bx.innerHTML=combined.map((n,i)=>`<details ${i===0?'open':''} data-news="${esc(n[1])}"><summary><span class="tag">${esc(n[0])}</span>${esc(n[1])}${i<2?'<span class="new">New</span>':''}</summary><p>${esc(n[2])}${n[3]?`<br><small style="color:var(--muted)">Posted by ${esc(n[3])}${n[4]&&n[4]!=='ALL'?' · '+esc(n[4]):''}${n[5]?' · '+new Date(n[5]).toLocaleDateString('en-IN'):''}</small>`:''}</p></details>`).join('');
 }
@@ -568,6 +589,7 @@ $('#app').innerHTML=`<div class="stu-wire">
   <section class="stu-stage" id="stuStage"></section>
 </div>`;
 renderStuProfile();renderStuStage();fetchStudentLectures();fetchStudentOverview();fetchProfileAndNews();fetchStuTablesAndSlots();
+if(window.ClassMitraAnnouncements){window.ClassMitraAnnouncements.init({apiBase:API,getToken:()=>localStorage.getItem('cm_token')||'',onToast:toast,onUpdate:list=>{stuNews=list;renderStuAnnStrip();renderStuNews()}})}
 }
 function drawAtt(){
 const mBox=$('#stuMeta');

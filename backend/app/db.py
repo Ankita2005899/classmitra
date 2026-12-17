@@ -242,18 +242,47 @@ class UserProfilePhoto(Base):
 
 
 class ClassAnnouncement(Base):
-    """College & division announcements/news posted by Admins and visible on Admin & Student dashboards."""
+    """College & division announcements/news posted by Admins with role/year targeting and 5-min expiry."""
 
     __tablename__ = "class_announcements"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     admin_id: Mapped[int] = mapped_column(ForeignKey("create_account_admin.id"))
     author_name: Mapped[str] = mapped_column(String(100))
+    author_role: Mapped[str] = mapped_column(String(50), default="Staff")
     college: Mapped[str] = mapped_column(String(150))
     scope: Mapped[str] = mapped_column(String(60), default="ALL")
+    target_role: Mapped[str] = mapped_column(String(20), default="student")
+    target_department: Mapped[str] = mapped_column(String(40), default="ALL")
+    target_year: Mapped[str] = mapped_column(String(20), default="ALL")
+    target_division: Mapped[str] = mapped_column(String(10), default="ALL")
     category: Mapped[str] = mapped_column(String(40), default="Notice")
     title: Mapped[str] = mapped_column(String(160), default="Announcement")
     body: Mapped[str] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class AnnouncementResponse(Base):
+    """Stores one-time user responses (Accept / Claim with reason / Close X) for targeted announcements."""
+
+    __tablename__ = "announcement_responses"
+    __table_args__ = (
+        UniqueConstraint("announcement_id", "responder_role", "responder_user_id", name="uq_ann_responder"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    announcement_id: Mapped[int] = mapped_column(ForeignKey("class_announcements.id", ondelete="CASCADE"))
+    college: Mapped[str] = mapped_column(String(150))
+    responder_role: Mapped[str] = mapped_column(String(20))
+    responder_user_id: Mapped[int] = mapped_column(Integer)
+    responder_name: Mapped[str] = mapped_column(String(120))
+    responder_identifier: Mapped[str] = mapped_column(String(60), default="")
+    responder_department: Mapped[str] = mapped_column(String(80), default="")
+    responder_year: Mapped[str] = mapped_column(String(20), default="")
+    responder_division: Mapped[str] = mapped_column(String(10), default="")
+    action: Mapped[str] = mapped_column(String(20), default="accept")
+    claim_reason: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
@@ -462,6 +491,26 @@ def ensure_student_year_column() -> None:
         if "year" not in cols:
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE create_account_student ADD COLUMN year VARCHAR(20) NOT NULL DEFAULT 'FE'"))
+    except Exception:
+        pass
+
+
+def ensure_announcement_columns() -> None:
+    """Idempotently add targeting & expiry columns on class_announcements for existing DBs."""
+    defs = {
+        "author_role": "VARCHAR(50) NOT NULL DEFAULT 'Staff'",
+        "target_role": "VARCHAR(20) NOT NULL DEFAULT 'student'",
+        "target_department": "VARCHAR(40) NOT NULL DEFAULT 'ALL'",
+        "target_year": "VARCHAR(20) NOT NULL DEFAULT 'ALL'",
+        "target_division": "VARCHAR(10) NOT NULL DEFAULT 'ALL'",
+        "expires_at": "DATETIME NULL",
+    }
+    try:
+        cols = {c["name"] for c in inspect(engine).get_columns("class_announcements")}
+        with engine.begin() as conn:
+            for col, ddl in defs.items():
+                if col not in cols:
+                    conn.execute(text(f"ALTER TABLE class_announcements ADD COLUMN {col} {ddl}"))
     except Exception:
         pass
 

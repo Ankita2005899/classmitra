@@ -49,8 +49,8 @@ h2{margin:0 0 4px;font-size:1.15rem;font-weight:700}h3{margin:0;font-size:1rem;f
 .main-col{display:grid;gap:20px;min-width:0}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:10px 0 4px}
 .flb{display:flex;flex-direction:column;gap:4px;font-size:.8rem;font-weight:600;color:var(--muted)}
-select,input[type=text]{padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;font:inherit;background:#fff;color:var(--ink);min-width:0;width:100%}
-select:focus,input:focus{outline:none;border-color:var(--board)}
+select,input[type=text],textarea{padding:9px 11px;border:1.5px solid var(--line);border-radius:9px;font:inherit;background:#fff;color:var(--ink);min-width:0;width:100%}
+select:focus,input:focus,textarea:focus{outline:none;border-color:var(--board)}
 
 .btn{border:0;border-radius:9px;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer;background:var(--mark);color:var(--mark-ink);transition:.15s}.btn:hover{transform:translateY(-1px)}
 .btn.go{background:var(--board);color:#fff}.btn.g{background:#fff;border:1.5px solid var(--line);color:var(--ink)}.btn.sm{padding:6px 12px;font-size:13px}
@@ -81,6 +81,7 @@ select:focus,input:focus{outline:none;border-color:var(--board)}
 </style>
 <script src="static/theme.js"></script>
 <script src="static/timetable_board.js"></script>
+<script src="static/announcement_popup.js"></script>
 <script>
 (function(){try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');
 if(!u||!t||u.role!=='admin'){location.replace('login.html');return}
@@ -160,6 +161,26 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
         </div>
       </div>
       <div id="hodLiveImgBox" style="margin-top:14px;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:#fff"></div>
+    </section>
+
+    <section class="card">
+      <h2>🔔 Announcements &amp; 5-Min Targeted Popup Broadcast</h2>
+      <p class="sub">Choose whether to send to <b>Student</b>, <b>Teacher</b>, or <b>HOD</b> (and pick Year when Student/Teacher). Appears immediately as a highlighted popup once, auto-expires after <b>5 minutes</b>, and shows live <b>Accepted / Claimed</b> counts &amp; written <b>Claim reasons</b> below.</p>
+      <div class="filters">
+        <label class="flb">Category<select id="hodAnnCat"><option value="Notice">Notice</option><option value="Exam">Exam</option><option value="Assignment">Assignment</option><option value="Lecture">Lecture</option><option value="Event">Event</option><option value="Urgent">Urgent</option></select></label>
+        <label class="flb">Send To<select id="hodAnnRole"><option value="student">Student</option><option value="teacher">Teacher</option><option value="hod">HOD</option><option value="all">All (Student, Teacher, HOD)</option></select></label>
+        <label class="flb" id="hodAnnYearWrap">Which Year<select id="hodAnnYear"><option value="ALL">All Years</option><option value="FE">FE (First Year)</option><option value="SE">SE (Second Year)</option><option value="TE">TE (Third Year)</option><option value="BE">BE (Final Year)</option></select></label>
+        <label class="flb">Department<select id="hodAnnDept"><option value="ALL">ALL Depts</option><option value="COMP">COMP</option><option value="AIDS">AIDS</option><option value="IT">IT</option><option value="ENTC">ENTC</option><option value="MECH">MECH</option><option value="CIVIL">CIVIL</option></select></label>
+        <label class="flb" id="hodAnnDivWrap">Division<select id="hodAnnDiv"><option value="ALL">All Divisions</option><option value="A">Div A</option><option value="B">Div B</option><option value="C">Div C</option><option value="D">Div D</option></select></label>
+      </div>
+      <div style="display:grid;gap:8px;margin-top:8px">
+        <input id="hodAnnTitle" type="text" placeholder="Announcement headline / title (e.g. Lab Schedule Update)">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+          <textarea id="hodAnnBody" rows="2" placeholder="Write the full announcement message for the selected audience..." style="flex:1;min-width:220px"></textarea>
+          <button type="button" class="btn go" id="hodPostAnnBtn">📢 Send 5-Min Popup</button>
+        </div>
+      </div>
+      <div id="hodAnnList" style="margin-top:12px;display:grid;gap:8px"><p class="sub">Loading announcements…</p></div>
     </section>
   </main>
 </div>
@@ -415,6 +436,11 @@ async function allotSlot(overrideTeacherId){
 }
 
 document.addEventListener('change',e=>{
+  if(e.target.id==='hodAnnRole'){
+    const r=e.target.value;
+    if($('#hodAnnYearWrap'))$('#hodAnnYearWrap').hidden=(r==='hod');
+    if($('#hodAnnDivWrap'))$('#hodAnnDivWrap').hidden=(r==='hod'||r==='teacher');
+  }
   if(['fDept','fYear','fDiv','fDay','alSlot'].includes(e.target.id)){
     if(e.target.id==='alSlot')setTrail(['Slot '+e.target.value]);
     loadHodOverview();
@@ -444,6 +470,13 @@ document.addEventListener('click',e=>{
   const p=e.target.closest('[data-pickslot]');if(p){$('#alSlot').value=p.dataset.pickslot;if(p.dataset.picksj)$('#alSubject').value=p.dataset.picksj;setTrail(['Selected '+p.dataset.pickslot]);loadHodOverview();return}
   const qa=e.target.closest('[data-quickallot]');if(qa){allotSlot(+qa.dataset.quickallot);return}
   const ds=e.target.closest('[data-delslot]');if(ds){fetch(API+'/api/manage/hod/allot-slot/'+ds.dataset.delslot,{method:'DELETE',headers:AH()}).then(()=>{toast('Slot cleared');loadHodOverview()});return}
+  const hda=e.target.closest('[data-hoddelann]');if(hda){fetch(API+'/api/manage/announcements/'+hda.dataset.hoddelann,{method:'DELETE',headers:AH()}).then(r=>{if(r.ok){toast('Announcement deleted');loadHodAnnouncements()}});return}
+  if(e.target.id==='hodPostAnnBtn'){
+    const body=($('#hodAnnBody').value||'').trim(),title=($('#hodAnnTitle').value||'').trim(),cat=$('#hodAnnCat').value,tr=$('#hodAnnRole').value,ty=$('#hodAnnYear').value,td=$('#hodAnnDept').value,tdv=$('#hodAnnDiv').value;
+    if(!body){toast('Write the announcement message first.');return}
+    fetch(API+'/api/manage/announcements',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({category:cat,title:title||body.slice(0,44),body,scope:td==='ALL'?'ALL':`${td}-${ty}-${tdv}`,target_role:tr,target_department:td,target_year:tr==='hod'?'ALL':ty,target_division:tr==='hod'||tr==='teacher'?'ALL':tdv,ttl_minutes:5})}).then(async r=>{if(!r.ok){toast('Failed to send announcement');return}$('#hodAnnTitle').value='';$('#hodAnnBody').value='';toast('5-min popup announcement sent!');loadHodAnnouncements()});
+    return;
+  }
   if(e.target.id==='allotBtn'){allotSlot();return}
   if(e.target.id==='openEditProf'){
     $('#hodProfileModal').hidden=true;
@@ -457,7 +490,25 @@ document.addEventListener('click',e=>{
   }
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#hodProfileModal')&&!$('#hodProfileModal').hidden){$('#hodProfileModal').hidden=true;if($('#openHodProfileBtn'))$('#openHodProfileBtn').setAttribute('aria-expanded','false')}if($('#editProfModal')&&!$('#editProfModal').hidden)$('#editProfModal').hidden=true;if($('#logoutConfirmModal')&&!$('#logoutConfirmModal').hidden)$('#logoutConfirmModal').hidden=true}});
-loadProfile();
+async function loadHodAnnouncements(){
+  const bx=$('#hodAnnList');if(!bx)return;
+  try{
+    const r=await fetch(API+'/api/manage/announcements',{headers:AH()});
+    if(!r.ok)return;
+    const list=await r.json();
+    if(window.ClassMitraAnnouncements)window.ClassMitraAnnouncements.feed(list);
+    const vis=(list||[]).filter(x=>x.is_author||(!x.is_expired&&x.matches_my_inbox));
+    bx.innerHTML=vis.length?vis.map(x=>{
+      const aud=window.ClassMitraAnnouncements?window.ClassMitraAnnouncements.audienceLabel(x):(x.target_role||'');
+      const st=x.is_expired?'<span class="tg n">Expired (5m passed)</span>':`<span class="tg y">⏳ ${Math.ceil((x.seconds_left||0)/60)}m left</span>`;
+      const claims=(x.claims||[]).filter(c=>c.action==='claim'||c.claim_reason);
+      const clmHtml=claims.length?`<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff8e6;border:1px solid #f0cf7d;font-size:.82rem"><b>✋ Claim Reasons Sent (${claims.length}):</b>${claims.map(c=>`<div style="margin-top:4px;padding-top:4px;border-top:1px dashed rgba(0,0,0,.1)"><b>${esc(c.responder_name)}</b> (${esc(c.responder_role)} · ${esc(c.responder_identifier)} · ${esc(c.responder_department)} ${esc(c.responder_year)}-${esc(c.responder_division)}): <i>"${esc(c.claim_reason)}"</i></div>`).join('')}</div>`:'';
+      return `<div class="yr-item" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="flex:1"><b>[${esc(x.category)}] ${esc(x.title)}</b> <span class="tg rec">🎯 ${esc(aud)}</span> ${st}<div style="margin:4px 0">${esc(x.body)}</div><small style="color:var(--muted)">By ${esc(x.author_name)} · ✅ Accepted: <b>${x.accepted_count||0}</b> · ✋ Claimed: <b>${x.claimed_count||0}</b> · ✕ Closed: ${x.closed_count||0}</small>${clmHtml}</div>${x.is_author?`<button type="button" class="btn g sm" data-hoddelann="${x.id}">Delete</button>`:''}</div>`;
+    }).join(''):'<p class="sub">No announcements sent or active yet.</p>';
+  }catch(e){}
+}
+loadProfile();loadHodAnnouncements();
+if(window.ClassMitraAnnouncements){window.ClassMitraAnnouncements.init({apiBase:API,getToken:()=>localStorage.getItem('cm_token')||'',onToast:toast,onUpdate:()=>{loadHodAnnouncements()}})}
 </script>
 </body>
 </html>
