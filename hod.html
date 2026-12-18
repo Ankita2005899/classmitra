@@ -80,13 +80,11 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--board)}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;opacity:0;pointer-events:none;transition:.3s;z-index:60}.toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 <script src="static/theme.js"></script>
+<script src="static/auth_session.js"></script>
 <script src="static/timetable_board.js"></script>
 <script src="static/announcement_popup.js"></script>
 <script>
-(function(){try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');
-if(!u||!t||u.role!=='admin'){location.replace('login.html');return}
-var api=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
-fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r){if(r.status===401){localStorage.removeItem('cm_token');localStorage.removeItem('cm_user');location.replace('login.html')}}).catch(function(){})}catch(e){location.replace('login.html')}})();
+(function(){if(window.ClassMitraSession){window.ClassMitraSession.guardPage('hod');return}try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');if(!u||!t||u.role!=='admin'){location.replace('login.html')}}catch(e){location.replace('login.html')}})();
 </script>
 </head>
 <body>
@@ -226,7 +224,8 @@ fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r)
 <script>
 const $=s=>document.querySelector(s);
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
-const AH=()=>({Authorization:'Bearer '+(localStorage.getItem('cm_token')||'')});
+const HOD_TOK=()=>((window.ClassMitraSession&&window.ClassMitraSession.getToken('hod'))||localStorage.getItem('cm_token')||'');
+const AH=()=>({Authorization:'Bearer '+HOD_TOK()});
 const esc=v=>String(v||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)};
 
@@ -463,7 +462,7 @@ document.addEventListener('click',e=>{
   if(e.target.id==='hodRmTtImg'){fetch(`${API}/api/manage/timetable/image?department=${encodeURIComponent($('#fDept').value)}&year=${encodeURIComponent($('#fYear').value)}&division=${encodeURIComponent($('#fDiv').value)}`,{method:'DELETE',headers:AH()}).then(()=>{toast('Custom image removed');loadHodDivisionLiveImg()});return}
   if(e.target.closest('#logoutTriggerBtn')){$('#logoutConfirmModal').hidden=false;return}
   if(e.target.closest('#cancelLogoutBtn')||e.target.closest('#cancelLogoutX')||e.target.id==='logoutConfirmModal'){$('#logoutConfirmModal').hidden=true;return}
-  if(e.target.closest('#confirmLogoutBtn')){localStorage.removeItem('cm_token');localStorage.removeItem('cm_user');location.href='login.html';return}
+  if(e.target.closest('#confirmLogoutBtn')){if(window.ClassMitraSession)window.ClassMitraSession.logout('hod');else{localStorage.removeItem('cm_token');localStorage.removeItem('cm_user')}location.href='login.html';return}
   const hmd=e.target.closest('[data-hodmyday]');if(hmd){hodMyDay=hmd.dataset.hodmyday;renderHodMySchedule();return}
   if(e.target.closest('#openHodProfileBtn')){$('#hodProfileModal').hidden=false;$('#openHodProfileBtn').setAttribute('aria-expanded','true');return}
   if(e.target.closest('#closeHodProf')||e.target.id==='hodProfileModal'){$('#hodProfileModal').hidden=true;$('#openHodProfileBtn').setAttribute('aria-expanded','false');return}
@@ -508,7 +507,7 @@ async function loadHodAnnouncements(){
   }catch(e){}
 }
 loadProfile();loadHodAnnouncements();
-if(window.ClassMitraAnnouncements){window.ClassMitraAnnouncements.init({apiBase:API,getToken:()=>localStorage.getItem('cm_token')||'',onToast:toast,onUpdate:()=>{loadHodAnnouncements()}})}
+if(window.ClassMitraAnnouncements){window.ClassMitraAnnouncements.init({apiBase:API,getToken:HOD_TOK,onToast:toast,onUpdate:()=>{loadHodAnnouncements()}})}
 </script>
 </body>
 </html>

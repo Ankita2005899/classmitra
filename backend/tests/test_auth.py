@@ -122,3 +122,20 @@ def test_bad_firebase_tokens_are_refused(firebase):
     assert social("student", fb_token("neha@college.edu", verified=False)).status_code == 400
     assert social("student", fb_token("neha@college.edu", aud="other-project")).status_code == 401
     assert social("student", "x" * 40).status_code == 401
+
+
+def test_persistent_jwt_secret_and_role_isolated_sessions():
+    from app import auth as auth_mod
+
+    s1 = auth_mod._load_or_create_secret()
+    s2 = auth_mod._load_or_create_secret()
+    assert s1 and s1 == s2
+
+    login_html = client.get("/login.html").text
+    assert "localStorage.removeItem('cm_token')" not in login_html
+    assert "auth_session.js" in login_html
+
+    for page, fn in (("admin.html", "guardPage('admin')"), ("hod.html", "guardPage('hod')"), ("student.html", "guardPage('student')")):
+        html = client.get(f"/{page}").text
+        assert "auth_session.js" in html and fn in html
+    assert client.get("/static/auth_session.js").status_code == 200

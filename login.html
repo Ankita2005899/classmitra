@@ -73,13 +73,13 @@ input:focus,select:focus{outline:none;border-color:var(--board);box-shadow:0 0 0
 <main class="right"><div class="card" id="card"></div></main>
 <div class="toast" id="toast" role="status"></div>
 <script src="static/theme.js"></script>
+<script src="static/auth_session.js"></script>
 <script src="js/firebase-config.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-localStorage.removeItem('cm_token');
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
 
-function saveLogin(j){localStorage.setItem('cm_token',j.token);localStorage.setItem('cm_user',JSON.stringify({role:j.role,name:j.name,designation:j.designation||'',redirect:j.redirect||''}))}
+function saveLogin(j){if(window.ClassMitraSession){window.ClassMitraSession.saveLogin(j);return}localStorage.setItem('cm_token',j.token);localStorage.setItem('cm_user',JSON.stringify({role:j.role,name:j.name,designation:j.designation||'',redirect:j.redirect||''}))}
 async function socialLogin(kind){
  const cfg=window.FIREBASE_CONFIG;
  if(!cfg||!cfg.apiKey){toast('Firebase is not set up yet. Add your settings in js/firebase-config.js.');return}
@@ -161,7 +161,7 @@ function render(){
   const pIn=$('#pfPhoto');if(pIn)pIn.onchange=()=>{const f=pIn.files[0];if(!f)return;pendingPhotoFile=f;const u=URL.createObjectURL(f);$('#pfPrev').innerHTML=`<img src="${u}" alt="Preview" style="width:100%;height:100%;object-fit:cover">`;};
   $('#saveProfBtn').onclick=async()=>{
     const btn=$('#saveProfBtn');btn.disabled=true;btn.textContent='Saving profile...';
-    const tok=localStorage.getItem('cm_token')||'';
+    const tok=(window.ClassMitraSession&&window.ClassMitraSession.getToken(role))||localStorage.getItem('cm_token')||'';
     try{
       if(pendingPhotoFile){
         const fd=new FormData();fd.append('file',pendingPhotoFile);

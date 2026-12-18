@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import os
+from pathlib import Path
 import re
 import secrets
 import time
@@ -21,8 +22,26 @@ from .student_tables import provision_student_default_tables
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-# If JWT_SECRET is not set, a random one is made on each start (logins end on restart).
-SECRET = get_settings().jwt_secret or secrets.token_urlsafe(32)
+_SECRET_FILE = Path(__file__).resolve().parents[1] / ".jwt_secret"
+
+
+def _load_or_create_secret() -> str:
+    env_sec = (get_settings().jwt_secret or "").strip()
+    if env_sec:
+        return env_sec
+    try:
+        if _SECRET_FILE.is_file():
+            saved = _SECRET_FILE.read_text(encoding="utf-8").strip()
+            if len(saved) >= 24:
+                return saved
+        new_sec = secrets.token_urlsafe(48)
+        _SECRET_FILE.write_text(new_sec, encoding="utf-8")
+        return new_sec
+    except OSError:
+        return secrets.token_urlsafe(48)
+
+
+SECRET = _load_or_create_secret()
 ROUNDS = 260_000
 
 
@@ -45,7 +64,7 @@ _DUMMY = hash_password("dummy-password")  # keeps timing similar when the user i
 
 
 def make_token(role: str, user_id: int) -> str:
-    payload = {"sub": str(user_id), "role": role, "exp": int(time.time()) + 7 * 24 * 3600}
+    payload = {"sub": str(user_id), "role": role, "exp": int(time.time()) + 30 * 24 * 3600}
     return jwt.encode(payload, SECRET, algorithm="HS256")
 
 

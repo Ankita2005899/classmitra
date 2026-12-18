@@ -1,8 +1,23 @@
 /* Shared Admin Auth, Filename Formatting, Lecture Storage & Student Publishing Bridge */
 (() => {
   const qs = new URLSearchParams(location.search);
-  const token = () => localStorage.getItem("cm_token") || "";
+  const parseAdmin = (raw) => {
+    try { const o = JSON.parse(raw || "null"); return o && o.token && o.user && o.user.role === "admin" ? o : null; } catch (_) { return null; }
+  };
+  const getAdminRec = () =>
+    (window.ClassMitraSession && window.ClassMitraSession.getSession("admin")) ||
+    parseAdmin(sessionStorage.getItem("cm_tab_auth_admin")) ||
+    parseAdmin(sessionStorage.getItem("cm_tab_auth_teacher")) ||
+    parseAdmin(sessionStorage.getItem("cm_tab_auth_hod")) ||
+    parseAdmin(localStorage.getItem("cm_auth_teacher")) ||
+    parseAdmin(localStorage.getItem("cm_auth_hod"));
+  const token = () => {
+    const r = getAdminRec();
+    return (r && r.token) || localStorage.getItem("cm_token") || "";
+  };
   const user = () => {
+    const r = getAdminRec();
+    if (r && r.user) return r.user;
     try { return JSON.parse(localStorage.getItem("cm_user") || "null"); } catch (_) { return null; }
   };
 

@@ -118,13 +118,11 @@ textarea{width:100%;resize:vertical}
 .tt-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:11px;margin-bottom:12px}.tt-table{width:100%;border-collapse:collapse;font-size:.86rem}.tt-table th{background:var(--paper);padding:8px 10px;font-weight:700}.tt-table td{padding:8px 10px}.tt-table tr.brk{background:#fff8e6;color:#7a5200;font-weight:700}
 </style>
 <script src="static/theme.js"></script>
+<script src="static/auth_session.js"></script>
 <script src="static/timetable_board.js"></script>
 <script src="static/announcement_popup.js"></script>
 <script>
-(function(){try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');
-if(!u||!t||u.role!=='admin'){location.replace('login.html');return}
-var api=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
-fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r){if(r.status===401){localStorage.removeItem('cm_token');localStorage.removeItem('cm_user');location.replace('login.html')}}).catch(function(){})}catch(e){location.replace('login.html')}})();
+(function(){if(window.ClassMitraSession){window.ClassMitraSession.guardPage('admin');return}try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');if(!u||!t||u.role!=='admin'){location.replace('login.html')}}catch(e){location.replace('login.html')}})();
 </script>
 </head>
 <body>
@@ -180,7 +178,7 @@ const ADM_TT_META=[
 ];
 let tab='students',sub=0,day=null,demo='',store={},q='',attSubIdx=0,realStudents=[],subScope='mine',adminSubsData={allocated_subjects:[],submissions:[]},staffData={current_admin:{},staff_list:[],allocations:[]},admProfile=null,admNews=[],trailActions=[],myTablesData={tables:[],class_records:[],daily_work:[]},instStartTs=Date.now(),admTtSlots=[],admTtDay=ADM_DAYS[Math.max(0,Math.min(5,(new Date().getDay()||1)-1))],mySchedSlots=[],mySchedDay=ADM_DAYS[Math.max(0,Math.min(5,(new Date().getDay()||1)-1))],admTtImg=null,admTtView='edit',editSlotCtx=null;
 const fmtHr=h=>{const hr=Math.floor(h),mn=Math.round((h-hr)*60),ap=hr>=12?'PM':'AM',h12=hr>12?hr-12:(hr||12);return P2(h12)+':'+P2(mn)+' '+ap};
-try{const u=J('cm_user',null);if(u&&u.name){admProfile={name:u.name};$('#hi').textContent=u.name+' Dashboard'}}catch(e){}
+try{const u=(window.ClassMitraSession&&window.ClassMitraSession.getUser('admin'))||J('cm_user',null);if(u&&u.name){admProfile={name:u.name};$('#hi').textContent=u.name+' Dashboard'}}catch(e){}
 function admRoot(){return ((admProfile&&admProfile.name)||'Professor')+' Dashboard'}
 function updateAdminTrail(extra){
   if(extra!==undefined)trailActions=extra;
@@ -385,7 +383,7 @@ return`<div class="add" style="margin:0 0 10px;align-items:center"><input type="
 <p class="sub" style="margin-top:8px">${rows.length} registered student(s) in ${p[0]} ${p[2]} · Only Admin &amp; Staff can increase attendance here.</p>
 <div class="add"><input type="text" id="sn" placeholder="Student name (or roll credit)"><input type="text" id="sr" placeholder="Roll no" style="max-width:100px;flex:0 0 100px"><button class="btn" id="sa">+1 Present by Roll</button></div>`}
 if(tab==='subs'){
-const subs=adminSubsData.submissions||[],tok=encodeURIComponent(localStorage.getItem('cm_token')||'');
+const subs=adminSubsData.submissions||[],tok=encodeURIComponent((window.ClassMitraSession&&window.ClassMitraSession.getToken('admin'))||localStorage.getItem('cm_token')||'');
 const alloc=(adminSubsData.allocated_subjects||[]);
 return`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><p class="sub" style="margin:0">${subScope==='mine'?'Showing submissions routed to your allocated subjects'+(alloc.length?' ('+alloc.map(a=>esc(a.subject)+' '+esc(a.department)).join(', ')+')':' (allocate subjects in Staff tab)'):'Showing all student submissions'}</p><button class="btn g sm" id="toggleSubScope">${subScope==='mine'?'Show All Subjects':'My Subjects Only'}</button></div>
 <div class="scroll" style="padding:8px 12px">${subs.length?subs.map(s=>`<div class="fr"><div><b>${esc(s.item_title)}</b> <span class="tg y">${esc(s.submission_type)}</span><small><b>${esc(s.student_name)}</b> · Roll ${esc(s.roll_number)} · ${esc(s.department)}/${esc(s.year)}/${esc(s.division)} · ${esc(s.college)} · Subject: <b>${esc(s.subject)}</b> · Teacher: ${esc(s.allocated_teacher_name||'Unassigned')}</small></div><div class="fa">${s.link_url?`<a class="btn g sm" style="text-decoration:none" href="${esc(s.link_url)}" target="_blank" rel="noopener">🔗 Open Link</a>`:''}${s.file_name?`<a class="btn go sm" style="text-decoration:none" href="${API}/api/manage/submissions/${s.id}/download?token=${tok}" download="${esc(s.file_name)}">📥 ${esc(s.file_name)} (${fsize(s.size)})</a>`:''}</div></div>`).join(''):'<div class="empty">No submissions in this view yet.</div>'}</div>`}
@@ -425,7 +423,8 @@ $('#app').innerHTML=html;tt();loadMyStaffSchedule();loadLectureStorage();loadAnn
 
 /* ---------- Lesson files and the AI teacher ---------- */
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
-const AH=()=>({Authorization:'Bearer '+(localStorage.getItem('cm_token')||'')});
+const ADM_TOK=()=>((window.ClassMitraSession&&window.ClassMitraSession.getToken('admin'))||localStorage.getItem('cm_token')||'');
+const AH=()=>({Authorization:'Bearer '+ADM_TOK()});
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fsize=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
 const fq=()=>{const p=path();return 'department='+p[0]+'&year='+p[1]+'&division='+p[2]};
@@ -458,11 +457,11 @@ async function explainFile(id){fmsg('The AI teacher is preparing the lesson. Thi
 async function loadLectureStorage(){const boxes=[$('#lecHomeStorage'),$('#lecDivStorage')].filter(Boolean);if(!boxes.length)return;
  const p=path(),q=p.length===3?`?department=${p[0]}&year=${p[1]}&division=${p[2]}`:'';
  try{const r=await fetch(API+'/api/lectures/admin/storage'+q,{headers:AH()});if(!r.ok)return;const d=await r.json();
- const tok=encodeURIComponent(localStorage.getItem('cm_token')||'');
+ const tok=encodeURIComponent(ADM_TOK());
  const lecHtml=(d.lectures||[]).length?(d.lectures||[]).map(l=>`<div class="fr"><div><b>${esc(l.title)}</b><small>${esc(l.subject)} · ${esc(l.department)}/${esc(l.year)}/${esc(l.division)} · ${l.source_kind==='smartboard'?'Smart TV Board':'PPT + Video'} · <span class="tg ${l.is_published?'y':'n'}">${l.is_published?'Published to Students':'Draft (Admin only)'}</span></small></div><div class="fa">${l.video?`<button class="btn go sm" data-lpv="${l.video.id}">▶ Play Video</button>`:''}${l.pptx?`<a class="btn g sm" style="text-decoration:none" href="${API}/api/lectures/assets/${l.pptx.id}/download?token=${tok}" download="${esc(l.pptx.name)}">📥 PPTX</a>`:''}${l.zip?`<a class="btn g sm" style="text-decoration:none" href="${API}/api/lectures/assets/${l.zip.id}/download?token=${tok}" download="${esc(l.zip.name)}">📥 ZIP</a>`:''}<button class="btn ${l.is_published?'g':'go'} sm" data-lpub="${l.id}">${l.is_published?'Unpublish':'📢 Publish'}</button><button class="btn g sm" data-ldel="${l.id}">Delete</button></div></div>`).join(''):'<div class="empty">No created lectures yet. Open Lecture Studio or Smart TV Board above!</div>';
  const astHtml=(d.assets||[]).length?`<h3 style="margin:14px 0 6px;font-size:.98rem">Saved Downloads in Admin Storage</h3>`+(d.assets||[]).map(a=>`<div class="fr"><div><b>${esc(a.name)}</b><small>${esc(a.asset_kind.toUpperCase())} · ${fsize(a.size)} · ${esc(a.subject)} · ${a.is_published?'In Admin &amp; Student Storage':'Admin Storage only'}</small></div><div class="fa">${a.asset_kind==='video'?`<button class="btn go sm" data-lpv="${a.id}">▶ Play</button>`:''}<a class="btn g sm" style="text-decoration:none" href="${API}/api/lectures/assets/${a.id}/download?token=${tok}" download="${esc(a.name)}">📥 Download</a><button class="btn ${a.is_published?'g':'go'} sm" data-apub="${a.id}">${a.is_published?'Unpublish':'Send to Student Storage'}</button><button class="btn g sm" data-adel="${a.id}">Delete</button></div></div>`).join(''):'';
  boxes.forEach(b=>b.innerHTML=lecHtml+astHtml)}catch(e){}}
-async function playLecAsset(id){const v=$('#vid');v.src=API+'/api/lectures/assets/'+id+'/stream?token='+encodeURIComponent(localStorage.getItem('cm_token')||'');$('#vv').hidden=false;const p=v.play();if(p&&p.catch)p.catch(()=>{})}
+async function playLecAsset(id){const v=$('#vid');v.src=API+'/api/lectures/assets/'+id+'/stream?token='+encodeURIComponent(ADM_TOK());$('#vv').hidden=false;const p=v.play();if(p&&p.catch)p.catch(()=>{})}
 async function toggleLecPub(id){const r=await fetch(API+'/api/lectures/'+id+'/toggle-publish',{method:'POST',headers:AH()});if(r.ok){toast('Updated lecture visibility');loadLectureStorage()}}
 async function toggleAssetPub(id){const r=await fetch(API+'/api/lectures/assets/'+id+'/toggle-publish',{method:'POST',headers:AH()});if(r.ok){toast('Updated storage visibility');loadLectureStorage()}}
 async function delLec(id){if(!confirm('Delete this lecture record?'))return;const r=await fetch(API+'/api/lectures/'+id,{method:'DELETE',headers:AH()});if(r.ok){toast('Lecture deleted');loadLectureStorage()}}
@@ -486,7 +485,7 @@ async function postStaffInstruction(){const p=path(),tl=($('#instTitle').value||
 async function runStudentLookup(){const qv=($('#lookupInput').value||'').trim(),box=$('#lookupResults');if(!box)return;if(!qv){box.innerHTML='<div class="empty">Enter a department, name, year, division, or roll number above.</div>';return}
  box.innerHTML='<p class="sub">Searching records…</p>';
  try{const r=await fetch(`${API}/api/manage/admin/student-lookup?q=${encodeURIComponent(qv)}`,{headers:AH()});if(!r.ok){box.innerHTML='<div class="empty">'+esc(await detail(r))+'</div>';return}
- const d=await r.json(),tok=encodeURIComponent(localStorage.getItem('cm_token')||''),ps=d.parsed||{};
+ const d=await r.json(),tok=encodeURIComponent(ADM_TOK()),ps=d.parsed||{};
  const hdr=`<div class="spills"><span class="spill">Matched: ${d.count} student(s)</span>${ps.department?`<span class="spill">Dept: ${esc(ps.department)}</span>`:''}${ps.year?`<span class="spill">Year: ${esc(ps.year)}</span>`:''}${ps.division?`<span class="spill">Div: ${esc(ps.division)}</span>`:''}${ps.query?`<span class="spill">Filter: ${esc(ps.query)}</span>`:''}</div>`;
  if(!d.students||!d.students.length){box.innerHTML=hdr+'<div class="empty">No matching students found for that query.</div>';return}
  box.innerHTML=hdr+d.students.map(item=>{const st=item.student,at=item.attendance_summary||{};
@@ -521,7 +520,7 @@ if(g('#tplay')){playing=!playing;showSec();if(playing)talk();else stopTalk();ret
 if(x=g('[data-tab]')){tab=x.dataset.tab;q='';$('#tb').innerHTML=body();updateAdminTrail([]);if(tab==='lec')loadLectureStorage();if(tab==='students')loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations();if(tab==='worklog')loadMyTables();document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b===x));return}
 if(g('#logoutTriggerBtn')){$('#logoutConfirmModal').hidden=false;return}
 if(g('#cancelLogoutBtn')||g('#cancelLogoutX')||e.target.id==='logoutConfirmModal'){$('#logoutConfirmModal').hidden=true;return}
-if(g('#confirmLogoutBtn')){localStorage.removeItem('cm_token');localStorage.removeItem('cm_user');location.href='login.html';return}
+if(g('#confirmLogoutBtn')){if(window.ClassMitraSession)window.ClassMitraSession.logout('admin');else{localStorage.removeItem('cm_token');localStorage.removeItem('cm_user')}location.href='login.html';return}
 if(g('#openAdmProfileBtn')){$('#admProfileModal').hidden=false;$('#openAdmProfileBtn').setAttribute('aria-expanded','true');return}
 if(g('#closeAdmProf')||e.target.id==='admProfileModal'){$('#admProfileModal').hidden=true;$('#openAdmProfileBtn').setAttribute('aria-expanded','false');return}
 if(x=g('[data-admttday]')){admTtDay=x.dataset.admttday;renderAdmTtSchedule();return}
@@ -540,7 +539,7 @@ async function openAdmSubjectModal(subj,dept,yr,div,timeTxt){
   $('#admSubjBody').innerHTML=`<h2>${esc(subj)}</h2><p class="sub">Loading syllabus units, lecture history, student activities &amp; deployed projects…</p>`;
   const r=await fetch(`${API}/api/manage/subject/overview?subject=${encodeURIComponent(subj)}&department=${encodeURIComponent(admSubjCtx.department)}&year=${encodeURIComponent(admSubjCtx.year)}&division=${encodeURIComponent(admSubjCtx.division)}`,{headers:AH()});
   if(!r.ok){$('#admSubjBody').innerHTML='<p class="sub">Could not load subject details.</p>';return}
-  const d=await r.json(),tok=encodeURIComponent(localStorage.getItem('cm_token')||'');
+  const d=await r.json(),tok=encodeURIComponent(ADM_TOK());
   const sylHtml=(d.syllabus_units||[]).map(u=>`<div class="fr" style="${u.is_completed?'background:#effaf3;border-radius:10px;padding:10px':''}"><div><b>Unit ${u.unit_number}: ${esc(u.unit_title)}</b> <span class="tg ${u.is_completed?'y':'n'}">${u.is_completed?'Complete (Green on Student)':'Pending'}</span><small>${esc(u.subtopics_text||'')}</small></div><button type="button" class="btn ${u.is_completed?'g':'go'} sm" data-togsyl="${u.id}" data-curdone="${u.is_completed?1:0}">${u.is_completed?'Mark Pending':'✓ Mark Unit Complete'}</button></div>`).join('');
   const logsHtml=(d.lecture_logs||[]).map(l=>`<div class="fr"><div><b>${esc(l.lecture_date)} · ${esc(l.day_of_week)} (${esc(l.time_slot)})</b><small>${esc(l.topic_taught||'Lecture covered')} · Unit ${l.unit_number}</small></div><span class="tg y">👥 ${l.present_count}/${l.total_students} Present</span></div>`).join('')||'<p class="sub">No held lectures logged yet.</p>';
   const actsHtml=(d.activities||[]).map((a,i)=>`<div style="border:1.5px solid var(--line);border-radius:11px;padding:10px;background:var(--paper)"><b>#${i+1} ${esc(a.item_title)}</b><br><small>${esc(a.student_name)} (Roll ${esc(a.roll_number)})</small><br>${a.file_name?`<a class="btn go sm" style="text-decoration:none;margin-top:6px" href="${API}/api/manage/submissions/${a.id}/download?token=${tok}" download="${esc(a.file_name)}">📥 ${esc(a.file_name)}</a>`:''}</div>`).join('')||'<p class="sub">No student activities uploaded yet.</p>';
@@ -593,7 +592,7 @@ if(x=g('[data-delann]')){fetch(API+'/api/manage/announcements/'+x.dataset.delann
 if(g('#post')){const b=$('#at').value.trim(),tl=($('#atitle').value||'').trim(),cat=($('#ac').value||'Notice'),tr=($('#annTargetRole')&&$('#annTargetRole').value||'student'),ty=($('#annTargetYear')&&$('#annTargetYear').value||'ALL'),td=($('#annTargetDept')&&$('#annTargetDept').value||'ALL'),tdv=($('#annTargetDiv')&&$('#annTargetDiv').value||'ALL');if(!b)return toast('Write the announcement first.');fetch(API+'/api/manage/announcements',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({category:cat,title:tl||b.slice(0,44),body:b,scope:scope(),target_role:tr,target_department:td,target_year:tr==='hod'?'ALL':ty,target_division:tr==='hod'||tr==='teacher'?'ALL':tdv,ttl_minutes:5})}).then(async r=>{if(!r.ok){toast(await detail(r));return}$('#at').value='';$('#atitle').value='';updateAdminTrail(['Published 5-Min Announcement: '+(tl||cat)]);toast('5-min popup announcement sent!');loadAnnouncements()});return}});
 document.addEventListener('change',e=>{if(e.target.id==='annTargetRole'){const w=$('#annTargetYearWrap'),dv=$('#annTargetDiv');if(w)w.hidden=(e.target.value==='hod');if(dv)dv.hidden=(e.target.value==='hod'||e.target.value==='teacher');return}if(e.target.id==='admPhotoInput'){uploadAdminPhoto(e.target.files[0]);e.target.value=''}if(e.target.id==='ffile'){upFile(e.target.files[0]);e.target.value=''}if(e.target.id==='attSubSel'){attSubIdx=+e.target.value;$('#tb').innerHTML=body();return}if(e.target.id==='demo'){demo=e.target.value;page()}if(e.target.id==='ns'){sub=+e.target.value;$('#tb').innerHTML=body()}if(e.target.id==='file'){save(e.target.files[0]);e.target.value=''}});
 renderAdminProfile();loadAdminProfile();
-if(window.ClassMitraAnnouncements){window.ClassMitraAnnouncements.init({apiBase:API,getToken:()=>localStorage.getItem('cm_token')||'',onToast:toast,onUpdate:()=>{loadAnnouncements()}})}
+if(window.ClassMitraAnnouncements){window.ClassMitraAnnouncements.init({apiBase:API,getToken:ADM_TOK,onToast:toast,onUpdate:()=>{loadAnnouncements()}})}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.id==='lookupInput'){e.preventDefault();runStudentLookup()}});
 document.addEventListener('input',e=>{if(e.target.id==='sq'){q=e.target.value;const p=e.target.selectionStart;$('#tb').innerHTML=body();const i=$('#sq');i.focus();i.setSelectionRange(p,p)}});
 document.addEventListener('dragover',e=>{if(e.target.closest('#fdrop')){e.preventDefault();$('#fdrop').classList.add('over')}});document.addEventListener('dragleave',e=>{if(e.target.closest('#fdrop'))$('#fdrop').classList.remove('over')});

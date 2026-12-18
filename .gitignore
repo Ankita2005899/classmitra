@@ -1,6 +1,7 @@
 # secrets
 .env
 backend/.env
+backend/.jwt_secret
 
 # python
 .venv/

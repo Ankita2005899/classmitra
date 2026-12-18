@@ -160,13 +160,11 @@ details p{margin-top:8px;color:var(--muted)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script src="static/theme.js"></script>
+<script src="static/auth_session.js"></script>
 <script src="static/timetable_board.js"></script>
 <script src="static/announcement_popup.js"></script>
 <script>
-(function(){try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');
-if(!u||!t||u.role!=='student'){location.replace('login.html');return}
-var api=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
-fetch(api+'/api/auth/me',{headers:{Authorization:'Bearer '+t}}).then(function(r){if(r.status===401){localStorage.removeItem('cm_token');localStorage.removeItem('cm_user');location.replace('login.html')}}).catch(function(){})}catch(e){location.replace('login.html')}})();
+(function(){if(window.ClassMitraSession){window.ClassMitraSession.guardPage('student');return}try{var u=JSON.parse(localStorage.getItem('cm_user')||'null'),t=localStorage.getItem('cm_token');if(!u||!t||u.role!=='student'){location.replace('login.html')}}catch(e){location.replace('login.html')}})();
 </script>
 </head>
 <body>
@@ -200,8 +198,9 @@ const STD_SLOTS=[
 ];
 let sub=SUB[0],pur='ppt',stuData={lectures:[],assets:[]},stuMeta=null,stuProfile=null,stuNews=[],att=[],stuSubs=[],stuYear='FE',clickTrail=[],stuAllotSlots=[],ttDay='WEEK',stuView='timetable',ttMode='image',ttImgInfo=null,activeSubj=null,subjData=null,subjTab='prev',openSylUnit=0,ghReposCache=[];
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
-const tok=()=>encodeURIComponent(localStorage.getItem('cm_token')||'');
-const AH=()=>({Authorization:'Bearer '+(localStorage.getItem('cm_token')||'')});
+const STU_TOK=()=>((window.ClassMitraSession&&window.ClassMitraSession.getToken('student'))||localStorage.getItem('cm_token')||'');
+const tok=()=>encodeURIComponent(STU_TOK());
+const AH=()=>({Authorization:'Bearer '+STU_TOK()});
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fsize=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
 function rootLabel(){const n=(stuProfile&&stuProfile.name)||(stuMeta&&stuMeta.name)||'Student';return n+' Dashboard'}
@@ -335,7 +334,7 @@ async function fetchStudentOverview(){
   }catch(e){}
 }
 async function fetchStudentLectures(){try{const r=await fetch(API+'/api/lectures/student',{headers:AH()});if(r.ok)stuData=await r.json()}catch(e){}renderLecSections()}
-try{const u=JSON.parse(localStorage.getItem('cm_user')||'null');if(u&&u.name){stuProfile={name:u.name};renderStuProfile()}}catch(e){}
+try{const u=(window.ClassMitraSession&&window.ClassMitraSession.getUser('student'))||JSON.parse(localStorage.getItem('cm_user')||'null');if(u&&u.name){stuProfile={name:u.name};renderStuProfile()}}catch(e){}
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 const pct=()=>{const p=att.reduce((a,x)=>a+x.p,0),t=att.reduce((a,x)=>a+x.t,0);return t?Math.round(p*100/t):0};
 function renderStuTimetableGrid(){
@@ -589,7 +588,7 @@ $('#app').innerHTML=`<div class="stu-wire">
   <section class="stu-stage" id="stuStage"></section>
 </div>`;
 renderStuProfile();renderStuStage();fetchStudentLectures();fetchStudentOverview();fetchProfileAndNews();fetchStuTablesAndSlots();
-if(window.ClassMitraAnnouncements){window.ClassMitraAnnouncements.init({apiBase:API,getToken:()=>localStorage.getItem('cm_token')||'',onToast:toast,onUpdate:list=>{stuNews=list;renderStuAnnStrip();renderStuNews()}})}
+if(window.ClassMitraAnnouncements){window.ClassMitraAnnouncements.init({apiBase:API,getToken:STU_TOK,onToast:toast,onUpdate:list=>{stuNews=list;renderStuAnnStrip();renderStuNews()}})}
 }
 function drawAtt(){
 const mBox=$('#stuMeta');
@@ -683,7 +682,7 @@ document.addEventListener('click',e=>{
 const tr=e.target.closest('[data-trail]');if(tr){if(tr.dataset.trail==='dash')dash();else if(tr.dataset.trail==='hub')hub();return}
 if(e.target.closest('#logoutTriggerBtn')){$('#logoutConfirmModal').hidden=false;return}
 if(e.target.closest('#cancelLogoutBtn')||e.target.closest('#cancelLogoutX')||e.target.id==='logoutConfirmModal'){$('#logoutConfirmModal').hidden=true;return}
-if(e.target.closest('#confirmLogoutBtn')){localStorage.removeItem('cm_token');localStorage.removeItem('cm_user');location.href='login.html';return}
+if(e.target.closest('#confirmLogoutBtn')){if(window.ClassMitraSession)window.ClassMitraSession.logout('student');else{localStorage.removeItem('cm_token');localStorage.removeItem('cm_user')}location.href='login.html';return}
 if(e.target.closest('#openStuProfileBtn')||e.target.closest('#stuLeftProfTrigger')){$('#stuProfileModal').hidden=false;$('#openStuProfileBtn').setAttribute('aria-expanded','true');return}
 const op=e.target.closest('[data-opensubject]');if(op){openSubjectScreen(op.dataset.opensubject,op.dataset.openday,op.dataset.opentime,op.dataset.openstaff);return}
 if(e.target.closest('#backToTtBtn')){stuView='timetable';setTrail([]);renderStuStage();return}
@@ -730,7 +729,7 @@ if(e.target.closest('#svclose')){$('#svid').pause();$('#svid').removeAttribute('
 const sv=e.target.closest('[data-sview]');if(sv){const id=+sv.dataset.sview,bx=$('#slv-'+id),lec=(stuData.lectures||[]).find(x=>x.id===id);if(bx&&lec){bx.hidden=!bx.hidden;setTrail([{label:'Published Lecture Slides'},{label:lec.title}]);if(!bx.hidden)bx.innerHTML=(lec.slides||[]).map(s=>`<div style="margin-bottom:8px"><b>Slide ${s.slide}:</b> ${(s.items||[]).map(esc).join(' • ')}</div>`).join('')||'No slide text available.'}return}
 const p=e.target.closest('[data-p]');if(p){pur=p.dataset.p;hub();return}
 const t=e.target.closest('[data-t]');if(t){setTrail([{label:t.textContent.trim()||'Option'}]);toast(t.dataset.t);return}
-const f=e.target.closest('[data-f]');if(f){let l=[];try{l=JSON.parse(localStorage.getItem('cm_feedback'))||[]}catch(x){}let w='Student';try{w=JSON.parse(localStorage.getItem('cm_user')).name||w}catch(x){}const subVal=$('#fsub').value;l.push({msg:f.dataset.f,sub:subVal,who:w,ts:Date.now()});localStorage.setItem('cm_feedback',JSON.stringify(l));fetch(API+'/api/manage/student/feedback',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({subject:subVal,message:f.dataset.f,year:stuYear})}).catch(()=>{});setTrail([{label:'Tell your teacher'},{label:subVal},{label:f.dataset.f}]);toast('Sent to your teacher: '+f.dataset.f);return}
+const f=e.target.closest('[data-f]');if(f){let l=[];try{l=JSON.parse(localStorage.getItem('cm_feedback'))||[]}catch(x){}let w=(stuProfile&&stuProfile.name)||'Student';const subVal=$('#fsub').value;l.push({msg:f.dataset.f,sub:subVal,who:w,ts:Date.now()});localStorage.setItem('cm_feedback',JSON.stringify(l));fetch(API+'/api/manage/student/feedback',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify({subject:subVal,message:f.dataset.f,year:stuYear})}).catch(()=>{});setTrail([{label:'Tell your teacher'},{label:subVal},{label:f.dataset.f}]);toast('Sent to your teacher: '+f.dataset.f);return}
 const sm=e.target.closest('[data-subm]');if(sm){setTrail([{label:'Lectures & Study Hub',act:'hub'},{label:sub,act:'hub'},{label:'Submit Work'}]);submitWork(sm);return}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#stuProfileModal')&&!$('#stuProfileModal').hidden){$('#stuProfileModal').hidden=true;if($('#openStuProfileBtn'))$('#openStuProfileBtn').setAttribute('aria-expanded','false')}if($('#stuEditModal')&&!$('#stuEditModal').hidden)$('#stuEditModal').hidden=true;if($('#logoutConfirmModal')&&!$('#logoutConfirmModal').hidden)$('#logoutConfirmModal').hidden=true}});
 dash();
