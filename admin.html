@@ -8,6 +8,7 @@
 <style>
 :root{--paper:#eef1f4;--card:#fff;--ink:#14212b;--muted:#5b6b78;--line:#d5dce2;--board:#1f4d4a;--deep:#163836;--chalk:#f2efe4;--mark:#e8a317;--alert:#c2412d;--ok:#2f7d4f;--r:14px;--font:"Inter",system-ui,-apple-system,sans-serif}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.45 var(--font)}
 h1,h2,h3,.brand,.btn,button,input,select,textarea{font-family:var(--font)}
 h2{margin:0 0 4px;font-size:1.15rem;font-weight:700}p{margin:0}
@@ -250,7 +251,7 @@ return`<section class="card"><h2>Announcements &amp; 5-Min Live Popup Broadcast<
   <span id="annTargetYearWrap" style="display:inline-flex;gap:6px;align-items:center">
     <select id="annTargetYear" aria-label="Target Year"><option value="ALL" ${dYr==='ALL'?'selected':''}>All Years</option><option value="FE" ${dYr==='FE'?'selected':''}>FE (First Year)</option><option value="SE" ${dYr==='SE'?'selected':''}>SE (Second Year)</option><option value="TE" ${dYr==='TE'?'selected':''}>TE (Third Year)</option><option value="BE" ${dYr==='BE'?'selected':''}>BE (Final Year)</option></select>
   </span>
-  <select id="annTargetDept" aria-label="Target Department"><option value="ALL" ${dDept==='ALL'?'selected':''}>All Depts</option>${DEPT.map(x=>`<option value="${x[0]}" ${dDept===x[0]?'selected':''}>${x[0]}</option>`).join('')}</select>
+  <select id="annTargetDept" aria-label="Target Department"><option value="ALL" ${dDept==='ALL'?'selected':''}>All Depts (Default)</option>${DEPT.map(x=>`<option value="${x[0]}" ${dDept===x[0]?'selected':''}>${x[0]}</option>`).join('')}</select>
   <select id="annTargetDiv" aria-label="Target Division"><option value="ALL" ${dDiv==='ALL'?'selected':''}>All Divs</option>${DIV.map(x=>`<option value="${x}" ${dDiv===x?'selected':''}>Div ${x}</option>`).join('')}</select>
 </div>
 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><input type="text" id="atitle" placeholder="Announcement headline / title" style="flex:1;min-width:220px"></div>

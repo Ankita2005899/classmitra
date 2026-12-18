@@ -263,8 +263,15 @@
     state.onToast = opts.onToast || null;
     bindEvents();
     refresh();
+    if (!state.focusBound) {
+      state.focusBound = true;
+      window.addEventListener('focus', refresh);
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) refresh();
+      });
+    }
     clearInterval(state.pollId);
-    state.pollId = setInterval(refresh, 15000);
+    state.pollId = setInterval(refresh, 5000);
     clearInterval(state.timerId);
     state.timerId = setInterval(function () {
       var now = Date.now();
