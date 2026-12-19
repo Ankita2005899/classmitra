@@ -16,24 +16,24 @@ h2{margin:0 0 4px;font-size:1.15rem;font-weight:700}h3{margin:0;font-size:1rem;f
 .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:1.22rem;color:var(--ink);text-decoration:none;margin-right:auto}
 .hi{color:var(--muted);font-size:.88rem;font-weight:600}.out-btn{border:1.5px solid #f0c2ba;background:#fff5f3;color:var(--alert);font-weight:700;font-size:.85rem;padding:7px 14px;border-radius:9px;cursor:pointer;transition:.15s}.out-btn:hover{background:var(--alert);color:#fff;border-color:var(--alert)}
 main{max-width:none;width:100%;margin:0 auto;padding:8px 14px 12px}
-.stu-wire{display:grid;grid-template-columns:255px minmax(0,1fr);gap:14px;align-items:stretch}
+.stu-wire{display:grid;grid-template-columns:255px minmax(0,1fr);gap:14px;align-items:stretch;width:100%}
 @media(min-width:961px){.stu-wire.is-subj{height:calc(100vh - 120px);max-height:calc(100vh - 120px)}.stu-wire.is-subj .stu-left{height:100%;min-height:0;overflow-y:auto}.stu-wire.is-subj .stu-stage{height:100%;min-height:0;min-width:0;display:flex;flex-direction:column}}
 @media(max-width:960px){.stu-wire{grid-template-columns:1fr}}
-.stu-left{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(20,33,43,.04)}
-.stu-left-top{display:grid;gap:12px}
-.stu-left-foot{background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:10px 12px;font-size:.78rem;color:var(--muted);display:grid;gap:4px}
+.stu-left{min-width:0;width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(20,33,43,.04);overflow:hidden}
+.stu-left-top{min-width:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.stu-left-foot{min-width:0;width:100%;background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:10px 12px;font-size:.78rem;color:var(--muted);display:grid;gap:4px}
 .stu-left-foot b{color:var(--board);font-size:.82rem}
-.stu-id-box{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding-bottom:12px;border-bottom:1px solid var(--line);cursor:pointer}
+.stu-id-box{min-width:0;width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding-bottom:12px;border-bottom:1px solid var(--line);cursor:pointer}
 .stu-id-circle{width:76px;height:76px;border-radius:50%;border:2.5px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;box-shadow:0 4px 12px rgba(20,33,43,.08)}
 .stu-id-circle img{width:100%;height:100%;object-fit:cover}
 .stu-id-init{font-weight:800;font-size:1.5rem;color:var(--board)}
-.stu-id-bar{width:100%;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:.81rem;font-weight:700;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stu-id-bar{width:100%;max-width:100%;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:.81rem;font-weight:700;color:var(--ink);white-space:normal;overflow-wrap:anywhere;line-height:1.28}
 .stu-id-bar.muted{font-weight:600;color:var(--muted);font-size:.75rem}
-.stu-nav-stack{display:grid;gap:8px}
-.stu-nav-btn{width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:11px 12px;font-weight:700;font-size:.9rem;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:9px;transition:.15s}
-.stu-nav-btn:hover{border-color:var(--board);background:var(--paper)}
+.stu-nav-stack{min-width:0;width:100%;display:flex;flex-direction:column;gap:8px}
+.stu-nav-btn{width:100%;max-width:100%;min-width:0;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:10px 12px;font-weight:700;font-size:.89rem;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:9px;transition:.15s}
+.stu-nav-btn:hover{border-color:var(--board);background:var(--paper);transform:translateX(2px)}
 .stu-nav-btn.on{background:var(--board);border-color:var(--board);color:#fff;box-shadow:0 4px 12px rgba(31,77,74,.18)}
-.stu-stage{min-width:0;display:grid;gap:14px}
+.stu-stage{min-width:0;max-width:100%;display:grid;gap:14px}
 .tt-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
 .tt-card-full{padding:12px 16px;height:100%;display:flex;flex-direction:column}
 #stuHodSlots{flex:1;display:flex;flex-direction:column;gap:8px}
