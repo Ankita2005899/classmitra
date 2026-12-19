@@ -21,7 +21,24 @@ h2{margin:0 0 4px;font-size:1.15rem;font-weight:700}p{margin:0}
 .top .navbtn.mark{background:var(--mark);border-color:var(--mark);color:var(--mark-ink,#2a1d00)}
 .lec-actions{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
 .lec-actions a{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-main{max-width:1420px;margin:0 auto;padding:12px 22px 20px}
+main{max-width:none;width:100%;margin:0 auto;padding:8px 14px 16px}
+.adm-wire{display:grid;grid-template-columns:255px minmax(0,1fr);gap:14px;align-items:stretch;width:100%}
+@media(max-width:960px){.adm-wire{grid-template-columns:1fr}}
+.adm-left{min-width:0;width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;box-shadow:0 4px 14px rgba(20,33,43,.04);overflow:hidden}
+.adm-left-top{min-width:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.adm-id-box{min-width:0;width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding-bottom:12px;border-bottom:1px solid var(--line);cursor:pointer}
+.adm-id-circle{width:76px;height:76px;border-radius:50%;border:2.5px solid var(--mark);overflow:hidden;background:var(--paper);display:grid;place-items:center;box-shadow:0 4px 12px rgba(20,33,43,.08)}
+.adm-id-circle img{width:100%;height:100%;object-fit:cover}
+.adm-id-init{font-weight:800;font-size:1.5rem;color:var(--board)}
+.adm-id-bar{width:100%;max-width:100%;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:.81rem;font-weight:700;color:var(--ink);white-space:normal;overflow-wrap:anywhere;line-height:1.28}
+.adm-id-bar.muted{font-weight:600;color:var(--muted);font-size:.75rem}
+.adm-nav-stack{min-width:0;width:100%;display:flex;flex-direction:column;gap:7px}
+.adm-nav-btn{width:100%;max-width:100%;min-width:0;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:11px;padding:10px 12px;font-weight:700;font-size:.88rem;color:var(--ink);cursor:pointer;display:flex;align-items:center;gap:9px;transition:.15s}
+.adm-nav-btn:hover{border-color:var(--board);background:var(--paper);transform:translateX(2px)}
+.adm-nav-btn.on{background:var(--board);border-color:var(--board);color:#fff;box-shadow:0 4px 12px rgba(31,77,74,.18)}
+.adm-left-foot{min-width:0;width:100%;background:var(--paper);border:1px solid var(--line);border-radius:11px;padding:10px 12px;font-size:.78rem;color:var(--muted);display:grid;gap:4px}
+.adm-left-foot b{color:var(--board);font-size:.82rem}
+.adm-stage{min-width:0;max-width:100%;display:grid;gap:14px;align-content:start}
 .layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.col{display:grid;gap:16px;min-width:0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;animation:rise .4s both;box-shadow:0 4px 14px rgba(20,33,43,.04)}
 .sub{color:var(--muted);font-size:.9rem;margin-bottom:12px}
@@ -129,23 +146,49 @@ textarea{width:100%;resize:vertical}
 <body>
 <header class="top"><button type="button" class="prof-trigger" id="openAdmProfileBtn" aria-haspopup="dialog" aria-expanded="false"><span class="prof-mini-av" id="admMiniAv">P</span><span class="prof-trig-txt"><strong>My Profile</strong><small id="admMiniName">View Details</small></span></button><a class="brand" href="admin.html#/"><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#e8a317"/><path d="M26 13A10 10 0 1 0 26 27" fill="none" stroke="#1f4d4a" stroke-width="4" stroke-linecap="round"/><circle cx="27" cy="20" r="3.2" fill="#1f4d4a"/></svg>ClassMitra</a><a class="navbtn go" id="topStudioLink" href="lecture-studio.html">🎬 Lecture Studio (PPT &amp; Video)</a><a class="navbtn mark" id="topBoardLink" href="smartboard.html">📺 Smart TV Board</a><a class="navbtn" id="hodDashBtn" href="hod.html" hidden>🏫 HOD Dashboard</a><span class="hi" id="hi">Admin Dashboard</span><button type="button" class="out-btn" id="logoutTriggerBtn">Log out</button></header>
 <div class="trail-bar"><div class="trail-inner" id="adminNavTrail" aria-label="Admin navigation trail"></div></div>
-<main id="app"></main>
+<main>
+  <div class="adm-wire">
+    <aside class="adm-left" aria-label="Teacher Navigation">
+      <div class="adm-left-top">
+        <div class="adm-id-box" id="admLeftProfTrigger" role="button" tabindex="0" title="Click to open full Profile">
+          <div class="adm-id-circle" id="admLeftCircle"><span class="adm-id-init">P</span></div>
+          <div class="adm-id-bar" id="admLeftBar1">Professor</div>
+          <div class="adm-id-bar muted" id="admLeftBar2">Click to view Profile</div>
+        </div>
+        <nav class="adm-nav-stack" aria-label="Teacher Dashboard Sections">
+          <button type="button" class="adm-nav-btn on" data-admview="timetable">📅 My Timetable</button>
+          <button type="button" class="adm-nav-btn" data-admview="announcements">🔔 Announcements</button>
+          <button type="button" class="adm-nav-btn" data-admview="classes">🏫 Class &amp; Divisions</button>
+          <button type="button" class="adm-nav-btn" data-admview="lookup">👥 Student Present &amp; Lookup</button>
+          <button type="button" class="adm-nav-btn" data-admview="submissions">📤 Submissions</button>
+          <button type="button" class="adm-nav-btn" data-admview="studio">🎬 Studio &amp; Storage</button>
+          <button type="button" class="adm-nav-btn" data-admview="worklog">🗄️ Class Tables &amp; Work</button>
+        </nav>
+      </div>
+      <div class="adm-left-foot">
+        <b>Morning Shift · 07:00 AM – 01:30 PM</b>
+        <span>Pick any option above to open that section cleanly.</span>
+      </div>
+    </aside>
+    <div class="adm-stage">
+      <div id="app"></div>
+      <section class="card" id="stuLookupCard" hidden>
+        <h2>Student Deep Lookup (Department · Year · Division · Name / Roll No)</h2>
+        <p class="sub">Search by department (<code>COMP</code>), department + name (<code>COMP Riya</code>), or specific year, division &amp; student/roll (<code>COMP FE A Riya</code> or <code>COMP FE A 21</code>) to inspect attendance and every submitted assignment or activity.</p>
+        <div class="lrow">
+          <input type="text" id="lookupInput" placeholder="Type e.g. COMP  or  COMP Riya  or  COMP FE A 21">
+          <button class="btn go" id="lookupBtn">Lookup Student Data</button>
+        </div>
+        <div id="lookupResults"><div class="empty">Enter a department, name, year, division, or roll number above to view complete student records.</div></div>
+      </section>
+    </div>
+  </div>
+</main>
 <div class="tv" id="admProfileModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:720px;padding:28px" role="dialog" aria-modal="true" aria-label="My Profile"><button class="x" id="closeAdmProf" aria-label="Close">&times;</button><div id="admProfileCard">Loading profile…</div></div></div>
 <div class="tv" id="logoutConfirmModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:420px;text-align:center;padding:26px" role="dialog" aria-modal="true" aria-label="Confirm Log Out"><button class="x" id="cancelLogoutX" aria-label="Close">&times;</button><h2 style="margin-bottom:6px">Confirm Log Out</h2><p class="sub" style="margin-bottom:18px">Are you sure you want to log out of your Staff Dashboard?</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button type="button" class="btn g" id="cancelLogoutBtn">Stay Logged In</button><button type="button" class="btn" id="confirmLogoutBtn" style="background:var(--alert);color:#fff">Yes, Log Out</button></div></div></div>
 <div class="tv" id="admEditModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:520px" role="dialog" aria-modal="true" aria-label="Edit Professor Profile"><button class="x" id="closeAdmEdit" aria-label="Close">&times;</button><h2 style="margin-bottom:4px">Edit Staff / Professor Profile</h2><p class="sub">Update your personal and academic profile details.</p><div style="display:grid;gap:9px"><input id="apName" type="text" placeholder="Full Name"><input id="apPhone" type="text" placeholder="Phone / WhatsApp"><input id="apCity" type="text" placeholder="City"><input id="apQual" type="text" placeholder="Qualification (e.g. M.Tech / Ph.D.)"><input id="apSpec" type="text" placeholder="Specialization"><input id="apPort" type="text" placeholder="Portfolio / LinkedIn link"><input id="apBio" type="text" placeholder="Short bio"><button type="button" class="btn go" id="saveAdmEditBtn">Save Profile</button></div></div></div>
 <div class="tv" id="slotEditModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:480px" role="dialog" aria-modal="true" aria-label="Edit Timetable Slot"><button class="x" id="closeSlotEdit" aria-label="Close">&times;</button><h2 style="margin-bottom:4px">Edit Timetable Slot</h2><p class="sub" id="seMeta">Edit subject &amp; teacher — updates the live timetable image automatically.</p><div style="display:grid;gap:10px"><label style="font-size:.82rem;font-weight:700;color:var(--muted)">Subject Name<input id="seSubject" type="text" placeholder="e.g. Data Structures" style="width:100%;margin-top:4px"></label><label style="font-size:.82rem;font-weight:700;color:var(--muted)">Assigned Teacher<select id="seTeacher" style="width:100%;margin-top:4px"></select></label><div style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn go" id="saveSlotEditBtn">Save &amp; Update Live Image</button><button type="button" class="btn g" id="clearSlotEditBtn" hidden>Clear Slot</button></div></div></div></div>
 <div class="tv" id="admSubjModal" hidden><div class="tbox" style="grid-template-columns:1fr;max-width:860px;padding:26px" role="dialog" aria-modal="true" aria-label="Subject Syllabus and Lectures"><button class="x" id="closeAdmSubj" aria-label="Close">&times;</button><div id="admSubjBody">Loading subject workspace…</div></div></div>
-<section class="lwrap" aria-label="Bottom Student Lookup">
-  <div class="card" id="stuLookupCard">
-    <h2>Student Deep Lookup (Department · Year · Division · Name / Roll No)</h2>
-    <p class="sub">Search by department (<code>COMP</code>), department + name (<code>COMP Riya</code>), or specific year, division &amp; student/roll (<code>COMP FE A Riya</code> or <code>COMP FE A 21</code>) to inspect attendance and every submitted assignment or activity.</p>
-    <div class="lrow">
-      <input type="text" id="lookupInput" placeholder="Type e.g. COMP  or  COMP Riya  or  COMP FE A 21">
-      <button class="btn go" id="lookupBtn">Lookup Student Data</button>
-    </div>
-    <div id="lookupResults"><div class="empty">Enter a department, name, year, division, or roll number above to view complete student records.</div></div>
-  </div>
-</section>
 <div class="tv" id="tv" hidden><div class="tbox" role="dialog" aria-modal="true" aria-label="AI teacher"><button class="x" id="tclose" aria-label="Close">&times;</button>
 <div class="stage" id="stage"><svg id="av" viewBox="0 0 220 260" role="img" aria-label="Teacher avatar"><ellipse cx="110" cy="252" rx="70" ry="7" fill="rgba(0,0,0,.15)"/>
 <path d="M44 252Q44 172 110 166Q176 172 176 252Z" fill="#e8a317"/><path d="M92 166L110 196L128 166" fill="none" stroke="#b97f0c" stroke-width="3"/>
@@ -177,7 +220,8 @@ const ADM_TT_META=[
   {time_slot:'11:30-12:30',display_time:'11:30 AM – 12:30 PM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
   {time_slot:'12:30-13:30',display_time:'12:30 PM – 01:30 PM',slot_kind:'Lecture',duration:'1 hr',is_break:false},
 ];
-let tab='students',sub=0,day=null,demo='',store={},q='',attSubIdx=0,realStudents=[],subScope='mine',adminSubsData={allocated_subjects:[],submissions:[]},staffData={current_admin:{},staff_list:[],allocations:[]},admProfile=null,admNews=[],trailActions=[],myTablesData={tables:[],class_records:[],daily_work:[]},instStartTs=Date.now(),admTtSlots=[],admTtDay=ADM_DAYS[Math.max(0,Math.min(5,(new Date().getDay()||1)-1))],mySchedSlots=[],mySchedDay=ADM_DAYS[Math.max(0,Math.min(5,(new Date().getDay()||1)-1))],admTtImg=null,admTtView='edit',editSlotCtx=null;
+let admView='timetable',tab='students',sub=0,day=null,demo='',store={},q='',attSubIdx=0,realStudents=[],subScope='mine',adminSubsData={allocated_subjects:[],submissions:[]},staffData={current_admin:{},staff_list:[],allocations:[]},admProfile=null,admNews=[],trailActions=[],myTablesData={tables:[],class_records:[],daily_work:[]},instStartTs=Date.now(),admTtSlots=[],admTtDay=ADM_DAYS[Math.max(0,Math.min(5,(new Date().getDay()||1)-1))],mySchedSlots=[],mySchedDay=ADM_DAYS[Math.max(0,Math.min(5,(new Date().getDay()||1)-1))],admTtImg=null,admTtView='edit',editSlotCtx=null;
+const ADM_VIEW_LABELS={timetable:'My Timetable',announcements:'Announcements',classes:'Class & Divisions',lookup:'Student Present & Lookup',submissions:'Submissions',studio:'Studio & Storage',worklog:'Class Tables & Work'};
 const fmtHr=h=>{const hr=Math.floor(h),mn=Math.round((h-hr)*60),ap=hr>=12?'PM':'AM',h12=hr>12?hr-12:(hr||12);return P2(h12)+':'+P2(mn)+' '+ap};
 try{const u=(window.ClassMitraSession&&window.ClassMitraSession.getUser('admin'))||J('cm_user',null);if(u&&u.name){admProfile={name:u.name};$('#hi').textContent=u.name+' Dashboard'}}catch(e){}
 function admRoot(){return ((admProfile&&admProfile.name)||'Professor')+' Dashboard'}
@@ -185,15 +229,20 @@ function updateAdminTrail(extra){
   if(extra!==undefined)trailActions=extra;
   const bx=$('#adminNavTrail');if(!bx)return;
   const p=path(),dn=DEPT.find(x=>x[0]===p[0]),yn=YEAR.find(x=>x[0]===p[1]);
-  const items=[{label:admRoot(),hash:'#/'}];
-  if(dn)items.push({label:dn[1],hash:'#/'+p[0]});
-  if(yn)items.push({label:yn[1],hash:'#/'+p[0]+'/'+p[1]});
-  if(p.length>2)items.push({label:'Division '+p[2],hash:'#/'+p[0]+'/'+p[1]+'/'+p[2]});
-  if(p.length>2){const tl={'students':'Students & Attendance','subs':'Submissions','staff':'Staff & Subjects','worklog':'Class Tables & Daily Work','lec':'Lectures','notes':'Notes','act':'Activities','pres':'Presentees','prog':'Progress','msg':'Messages'}[tab]||tab;items.push({label:tl,tabReset:true});}
+  const items=[{label:admRoot(),admReset:'timetable'}];
+  if(admView!=='classes'){
+    items.push({label:ADM_VIEW_LABELS[admView]||admView});
+  }else{
+    items[0]={label:admRoot(),hash:'#/'};
+    if(dn)items.push({label:dn[1],hash:'#/'+p[0]});
+    if(yn)items.push({label:yn[1],hash:'#/'+p[0]+'/'+p[1]});
+    if(p.length>2)items.push({label:'Division '+p[2],hash:'#/'+p[0]+'/'+p[1]+'/'+p[2]});
+    if(p.length>2){const tl={'students':'Students & Attendance','subs':'Submissions','staff':'Staff & Subjects','worklog':'Class Tables & Daily Work','lec':'Lectures','notes':'Notes','act':'Activities','pres':'Presentees','prog':'Progress','msg':'Messages'}[tab]||tab;items.push({label:tl,tabReset:true});}
+  }
   (trailActions||[]).forEach(a=>items.push({label:a}));
   bx.innerHTML=items.map((it,i)=>{
     const last=i===items.length-1;
-    return `${i?'<span class="trail-sep">&rsaquo;</span>':''}<button type="button" class="trail-step ${last?'cur':''}" ${it.hash&&!last?`data-thash="${it.hash}"`:''}>${esc(it.label)}</button>`;
+    return `${i?'<span class="trail-sep">&rsaquo;</span>':''}<button type="button" class="trail-step ${last?'cur':''}" ${it.hash&&!last?`data-thash="${it.hash}"`:(it.admReset&&!last?`data-admview="${it.admReset}"`:'')}>${esc(it.label)}</button>`;
   }).join('');
 }
 function renderAdminProfile(){
@@ -204,6 +253,10 @@ function renderAdminProfile(){
   const imgHtml=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:`<span class="prof-init">${esc(init)}</span>`;
   const mini=$('#admMiniAv');if(mini)mini.innerHTML=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:esc(init);
   if($('#admMiniName'))$('#admMiniName').textContent=name;
+  const lc=$('#admLeftCircle'),lb1=$('#admLeftBar1'),lb2=$('#admLeftBar2');
+  if(lc)lc.innerHTML=p.photo_url?`<img src="${API}${esc(p.photo_url)}" alt="${esc(name)}">`:`<span class="adm-id-init">${esc(init)}</span>`;
+  if(lb1)lb1.textContent=name;
+  if(lb2)lb2.textContent=`${p.designation||'Teacher'}${p.departments?' · '+p.departments:''}`;
   if($('#hodDashBtn'))$('#hodDashBtn').hidden=!(/hod|head of department/i.test(p.designation||''));
   updateAdminTrail();
   const card=$('#admProfileCard');if(!card)return;
@@ -293,7 +346,7 @@ function renderMyStaffSchedule(){
   bx.innerHTML=btns+`<div class="tt-table-wrap"><table class="tt-table"><thead><tr><th>Time (07:00 AM Onwards)</th><th>Type</th><th>My Subject</th><th>Class / Division</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function myStaffScheduleCard(){
-  return `<section class="card" style="margin-top:20px"><h2>My Personal Teaching Timetable (07:00 AM – 01:30 PM)</h2><p class="sub">Your allotted practicals &amp; lectures across all classes (assigned by your HOD).</p><div id="myStaffScheduleBox">Loading your schedule…</div></section>`;
+  return `<section class="card"><h2>My Personal Teaching Timetable (07:00 AM – 01:30 PM)</h2><p class="sub">Your allotted practicals &amp; lectures across all classes. Click any subject cell to mark Student Present, log lectures &amp; update syllabus.</p><div id="myStaffScheduleBox">Loading your schedule…</div></section>`;
 }
 function ttCard(t){return`<section class="card"><h2>${t} (07:00 AM Schedule)</h2><p class="sub">Pick a 7 AM template or upload a timetable image — any slot you edit updates the live timetable image automatically for every student.</p><div id="admTtSchedule"></div><label class="drop" id="drop"><input class="sr" id="file" type="file" accept="image/*"><b>Upload a Timetable Image (07:00 AM – 01:30 PM)</b><span>Saves to server for all students in this scope, while slot edits stay live</span></label><div id="tt"></div></section>`;}
 function ttScopeObj(){const p=path();return {department:p[0]||'ALL',year:p[1]||'ALL',division:p[2]||'ALL'};}
@@ -410,17 +463,63 @@ if(tab==='prog'){const sy=Math.round(d.sb.reduce((a,x)=>a+x,0)*10/SUB.length);re
 if(tab==='lec')return `<p class="sub">Create interactive PPT + Teacher Video lectures or teach on the Smart TV Board, publish them to Students, and manage saved lecture files.</p><div class="lec-actions"><a class="btn go" href="lecture-studio.html?${lecQs()}">🎬 Open Lecture Studio (PPT &amp; Video)</a><a class="btn" href="smartboard.html?${lecQs()}">📺 Open Smart TV Board</a></div><div id="lecDivStorage">Loading lecture storage…</div>`;
 const f=J('cm_feedback',[]).slice().reverse();return`<p class="sub">Messages students send during a lecture.</p>${f.slice(0,8).map(x=>`<div class="fb"><div><div class="m">${x.msg}</div><small>${x.who||'Student'} · ${x.sub} · ${new Date(x.ts).toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'})}</small></div></div>`).join('')||'<div class="empty">No messages from students yet.</div>'}${f.length?'<button class="btn g sm" id="clr" style="margin-top:10px">Clear messages</button>':''}`}
 function lecQs(){const p=path();return p.length===3?`dept=${encodeURIComponent(p[0])}&year=${encodeURIComponent(p[1])}&div=${encodeURIComponent(p[2])}`:'dept=ALL&year=ALL&div=ALL'}
-function lecHubCard(){return`<section class="card" style="margin-top:20px"><h2>Lecture Studio, Smart TV Board &amp; Admin Storage</h2><p class="sub">Create PPT slides &amp; AI Teacher videos, teach live on the Smart TV Board, publish lectures directly to Student Dashboard, and download saved files.</p><div class="lec-actions"><a class="btn go" href="lecture-studio.html?${lecQs()}">🎬 Create Lecture PPT &amp; Video</a><a class="btn" href="smartboard.html?${lecQs()}">📺 Open Smart TV Board</a></div><div id="lecHomeStorage">Loading saved lectures &amp; files…</div></section>`}
+function lecHubCard(){return`<section class="card"><h2>Lecture Studio, Smart TV Board &amp; Admin Storage</h2><p class="sub">Create PPT slides &amp; AI Teacher videos, teach live on the Smart TV Board, publish lectures directly to Student Dashboard, and download saved files.</p><div class="lec-actions"><a class="btn go" href="lecture-studio.html?${lecQs()}">🎬 Create Lecture PPT &amp; Video</a><a class="btn" href="smartboard.html?${lecQs()}">📺 Open Smart TV Board</a></div><div id="lecHomeStorage">Loading saved lectures &amp; files…</div></section>`}
+function mySubjectsCard(){
+  const seen=new Map();
+  (mySchedSlots||[]).forEach(s=>{const k=`${s.subject}|${s.department}|${s.year}|${s.division}`;if(!seen.has(k))seen.set(k,{subject:s.subject,department:s.department,year:s.year,division:s.division,time:s.display_time||s.time_slot})});
+  const btns=[...seen.values()].map(x=>`<button type="button" class="btn go sm" data-admsubj="${esc(x.subject)}" data-admdept="${esc(x.department)}" data-admyear="${esc(x.year)}" data-admdiv="${esc(x.division)}" data-admtime="${esc(x.time)}">✓ ${esc(x.subject)} (${esc(x.department)} ${esc(x.year)}-${esc(x.division)})</button>`).join('');
+  return `<section class="card"><h2>Mark Student Present by Subject</h2><p class="sub">Open any of your allotted subjects below to mark enrolled students Present or Absent for that specific subject.</p><div style="display:flex;gap:8px;flex-wrap:wrap">${btns||'<span class="sub">Loading your allotted subjects (or open Class &amp; Divisions)…</span>'}</div></section>`;
+}
+function standaloneSubmissionsCard(){
+  const subs=adminSubsData.submissions||[],tok=encodeURIComponent(ADM_TOK()),alloc=(adminSubsData.allocated_subjects||[]);
+  return `<section class="card"><h2>Student Submissions (Assignments &amp; Activities)</h2>
+  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><p class="sub" style="margin:0">${subScope==='mine'?'Showing submissions routed to your allocated subjects'+(alloc.length?' ('+alloc.map(a=>esc(a)).join(', ')+')':''):'Showing all college student submissions'}</p><button class="btn g sm" id="toggleSubScope">${subScope==='mine'?'Show All Subjects':'My Subjects Only'}</button></div>
+  <div class="scroll" style="padding:8px 12px;max-height:460px">${subs.length?subs.map(s=>`<div class="fr"><div><b>${esc(s.item_title)}</b> <span class="tg y">${esc(s.submission_type)}</span><small><b>${esc(s.student_name)}</b> · Roll ${esc(s.roll_number)} · ${esc(s.department)}/${esc(s.year)}/${esc(s.division)} · Subject: <b>${esc(s.subject)}</b></small></div><div class="fa">${s.link_url?`<a class="btn g sm" style="text-decoration:none" href="${esc(s.link_url)}" target="_blank" rel="noopener">🔗 Link</a>`:''}${s.file_name?`<a class="btn go sm" style="text-decoration:none" href="${API}/api/manage/submissions/${s.id}/download?token=${tok}" download="${esc(s.file_name)}">📥 ${esc(s.file_name)}</a>`:''}</div></div>`).join(''):'<div class="empty">No submissions in this view yet.</div>'}</div></section>`;
+}
+function standaloneWorklogCard(){
+  tab='worklog';
+  return `<section class="card"><h2>Class Instructions, Auto-Created SQL Tables &amp; Daily Work</h2><div id="tb">${body()}</div></section>`;
+}
 function page(){const p=path(),L=p.length,dn=DEPT.find(x=>x[0]===p[0]),yn=YEAR.find(x=>x[0]===p[1]);
 if(L&&!dn||L>1&&!yn||L>2&&!DIV.includes(p[2])){location.hash='#/';return}
 const qs=lecQs();if($('#topStudioLink'))$('#topStudioLink').href='lecture-studio.html?'+qs;if($('#topBoardLink'))$('#topBoardLink').href='smartboard.html?'+qs;
-const cr=[`<a href="#/">Home</a>`];if(dn)cr.push(`<a href="#/${p[0]}">${dn[1]}</a>`);if(yn)cr.push(`<a href="#/${p[0]}/${p[1]}">${yn[1]}</a>`);if(L>2)cr.push(`<b>Division ${p[2]}</b>`);
-let html=`<div class="crumb">${cr.join(' &rsaquo; ')}</div>${annHtml()}${myStaffScheduleCard()}<div class="layout" style="margin-top:20px">`;
+document.querySelectorAll('[data-admview]').forEach(b=>b.classList.toggle('on',b.dataset.admview===admView));
+const lkCard=$('#stuLookupCard');if(lkCard)lkCard.hidden=(admView!=='lookup');
+
+if(admView==='timetable'){
+  $('#app').innerHTML=myStaffScheduleCard();
+  loadMyStaffSchedule();updateAdminTrail([]);return;
+}
+if(admView==='announcements'){
+  $('#app').innerHTML=annHtml();
+  loadAnnouncements();updateAdminTrail([]);return;
+}
+if(admView==='lookup'){
+  $('#app').innerHTML=mySubjectsCard();
+  loadMyStaffSchedule().then(()=>{if(admView==='lookup'&&$('#app'))$('#app').innerHTML=mySubjectsCard()});
+  updateAdminTrail([]);return;
+}
+if(admView==='submissions'){
+  $('#app').innerHTML=standaloneSubmissionsCard();
+  loadAdminSubmissions().then(()=>{if(admView==='submissions'&&$('#app'))$('#app').innerHTML=standaloneSubmissionsCard()});
+  updateAdminTrail([]);return;
+}
+if(admView==='studio'){
+  $('#app').innerHTML=lecHubCard();
+  loadLectureStorage();updateAdminTrail([]);return;
+}
+if(admView==='worklog'){
+  $('#app').innerHTML=standaloneWorklogCard();
+  loadMyTables();updateAdminTrail([]);return;
+}
+
+const cr=[`<a href="#/">All Departments</a>`];if(dn)cr.push(`<a href="#/${p[0]}">${dn[1]}</a>`);if(yn)cr.push(`<a href="#/${p[0]}/${p[1]}">${yn[1]}</a>`);if(L>2)cr.push(`<b>Division ${p[2]}</b>`);
+let html=`<div class="crumb">${cr.join(' &rsaquo; ')}</div><div class="layout">`;
 if(L<3){const items=L===0?DEPT.map(d=>`<a class="opt" href="#/${d[0]}"><div class="bd">${d[0]}</div><div><b>${d[1]}</b><span>4 years · 960 students</span></div></a>`):L===1?YEAR.map(y=>`<a class="opt" href="#/${p[0]}/${y[0]}"><div class="bd">${y[0]}</div><div><b>${y[1]}</b><span>4 divisions · 240 students</span></div></a>`):DIV.map(v=>`<a class="opt" href="#/${p[0]}/${p[1]}/${v}"><div class="bd">${v}</div><div><b>Division ${v}</b><span>60 students</span></div></a>`);
-html+=`<section class="card body"><h2>${L===0?'Departments':L===1?dn[1]:yn[1]+' divisions'}</h2><p class="sub">${L===0?'Pick a department.':L===1?'Pick a year.':'Pick a division.'}</p><div class="opts">${items.join('')}</div></section><div class="col">${ttCard(L===0?'Complete timetable':L===1?dn[0]+' timetable':dn[0]+' '+yn[0]+' timetable')}${lecHubCard()}</div></div>`}
-else html+=`<div class="col">${ttCard('Timetable: '+p[0]+' '+p[1]+' '+p[2])}${filesCard()}${lecHubCard()}</div><div class="col"><section class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h2>Now in ${p[1]} ${p[2]}</h2><select id="demo" aria-label="Demo time"><option value="">Real time</option><option value="run" ${demo==='run'?'selected':''}>Demo: lecture running</option><option value="end" ${demo==='end'?'selected':''}>Demo: lecture completed</option></select></div><div id="now">${nowHtml()}</div></section>
+html+=`<section class="card body"><h2>${L===0?'Departments':L===1?dn[1]:yn[1]+' divisions'}</h2><p class="sub">${L===0?'Pick a department.':L===1?'Pick a year.':'Pick a division.'}</p><div class="opts">${items.join('')}</div></section><div class="col">${ttCard(L===0?'Complete timetable':L===1?dn[0]+' timetable':dn[0]+' '+yn[0]+' timetable')}</div></div>`}
+else html+=`<div class="col">${ttCard('Timetable: '+p[0]+' '+p[1]+' '+p[2])}${filesCard()}</div><div class="col"><section class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h2>Now in ${p[1]} ${p[2]}</h2><select id="demo" aria-label="Demo time"><option value="">Real time</option><option value="run" ${demo==='run'?'selected':''}>Demo: lecture running</option><option value="end" ${demo==='end'?'selected':''}>Demo: lecture completed</option></select></div><div id="now">${nowHtml()}</div></section>
 <section class="card"><h2>Manage ${p[0]} ${p[1]} ${p[2]}</h2><div class="tabs">${[['students','Students & Attendance'],['subs','Submissions'],['staff','Staff & Subjects'],['worklog','Class Tables & Work'],['lec','Lectures'],['notes','Notes'],['act','Activities'],['pres','Presentees'],['prog','Progress'],['msg','Messages']].map(t=>`<button class="tab ${t[0]===tab?'on':''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div><div id="tb">${body()}</div></section><div id="cal">${calHtml()}</div></div></div>`;
-$('#app').innerHTML=html;tt();loadMyStaffSchedule();loadLectureStorage();loadAnnouncements();updateAdminTrail([]);if(L===3)loadFiles();loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations();if(tab==='worklog')loadMyTables()}
+$('#app').innerHTML=html;tt();updateAdminTrail([]);if(L===3)loadFiles();loadAdminStudents();if(tab==='subs')loadAdminSubmissions();if(tab==='staff')loadStaffAllocations();if(tab==='worklog')loadMyTables()}
 
 /* ---------- Lesson files and the AI teacher ---------- */
 const API=location.protocol==='file:'?'http://127.0.0.1:8000':location.hostname.endsWith('github.io')?'https://classmitra.onrender.com':'';
@@ -472,7 +571,7 @@ async function loadAdminStudents(){const p=path();if(p.length<3)return;try{const
 async function markAdminAtt(studentId,roll,name,presentDelta,totalDelta,subj){const p=path();const bodyObj={student_id:studentId||null,roll_number:roll||'',student_name:name||'',department:p[0]||'COMP',year:p[1]||'FE',division:p[2]||'A',subject:subj||('Subject '+(attSubIdx+1)),present_delta:presentDelta,total_delta:totalDelta};
  const r=await fetch(API+'/api/manage/admin/attendance',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify(bodyObj)});
  if(!r.ok){toast(await detail(r));return}const res=await r.json();toast(`${res.subject}: ${res.present}/${res.total}`);await loadAdminStudents();if($('#lookupInput')&&$('#lookupInput').value.trim())runStudentLookup()}
-async function loadAdminSubmissions(){try{const r=await fetch(`${API}/api/manage/admin/submissions?scope=${encodeURIComponent(subScope)}`,{headers:AH()});if(r.ok){adminSubsData=await r.json();if(tab==='subs'&&$('#tb'))$('#tb').innerHTML=body()}}catch(e){}}
+async function loadAdminSubmissions(){try{const r=await fetch(`${API}/api/manage/admin/submissions?scope=${encodeURIComponent(subScope)}`,{headers:AH()});if(r.ok){adminSubsData=await r.json();if(admView==='submissions'&&$('#app'))$('#app').innerHTML=standaloneSubmissionsCard();else if(tab==='subs'&&$('#tb'))$('#tb').innerHTML=body()}}catch(e){}}
 async function loadStaffAllocations(){try{const r=await fetch(API+'/api/manage/admin/staff',{headers:AH()});if(r.ok){staffData=await r.json();if(tab==='staff'&&$('#tb'))$('#tb').innerHTML=body()}}catch(e){}}
 async function assignStaff(){const bodyObj={staff_email:$('#stfEmail').value,subject:$('#stfSub').value,department:$('#stfDept').value,year:$('#stfYear').value,division:$('#stfDiv').value};
  const r=await fetch(API+'/api/manage/admin/staff',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify(bodyObj)});
@@ -510,7 +609,8 @@ function talk(){if(!syn){toast('This browser cannot speak. Please use Chrome or 
 function openTeacher(lesson){LS=lesson.sections;ti=0;playing=false;showSec();$('#tv').hidden=false;$('#tstate').textContent='Ready'}
 function closeTeacher(){playing=false;stopTalk();$('#tv').hidden=true}
 document.addEventListener('click',e=>{const g=s=>e.target.closest(s);let x;
-if(x=g('[data-thash]')){location.hash=x.dataset.thash;return}
+if(x=g('[data-admview]')){admView=x.dataset.admview;page();return}
+if(x=g('[data-thash]')){admView='classes';location.hash=x.dataset.thash;page();return}
 if(x=g('[data-dl]')){updateAdminTrail(['Download: '+x.dataset.n]);dlFile(+x.dataset.dl,x.dataset.n);return}if(x=g('[data-ex]')){updateAdminTrail(['Explain File']);explainFile(+x.dataset.ex);return}
 if(x=g('[data-wt]')){updateAdminTrail(['Watch AI Teacher']);watchFile(+x.dataset.wt);return}
 if(x=g('[data-lpv]')){updateAdminTrail(['Play Video']);playLecAsset(+x.dataset.lpv);return}if(x=g('[data-lpub]')){toggleLecPub(+x.dataset.lpub);return}if(x=g('[data-apub]')){toggleAssetPub(+x.dataset.apub);return}if(x=g('[data-ldel]')){delLec(+x.dataset.ldel);return}if(x=g('[data-adel]')){delAsset(+x.dataset.adel);return}
@@ -522,7 +622,7 @@ if(x=g('[data-tab]')){tab=x.dataset.tab;q='';$('#tb').innerHTML=body();updateAdm
 if(g('#logoutTriggerBtn')){$('#logoutConfirmModal').hidden=false;return}
 if(g('#cancelLogoutBtn')||g('#cancelLogoutX')||e.target.id==='logoutConfirmModal'){$('#logoutConfirmModal').hidden=true;return}
 if(g('#confirmLogoutBtn')){if(window.ClassMitraSession)window.ClassMitraSession.logout('admin');else{localStorage.removeItem('cm_token');localStorage.removeItem('cm_user')}location.href='login.html';return}
-if(g('#openAdmProfileBtn')){$('#admProfileModal').hidden=false;$('#openAdmProfileBtn').setAttribute('aria-expanded','true');return}
+if(g('#openAdmProfileBtn')||g('#admLeftProfTrigger')){$('#admProfileModal').hidden=false;$('#openAdmProfileBtn').setAttribute('aria-expanded','true');return}
 if(g('#closeAdmProf')||e.target.id==='admProfileModal'){$('#admProfileModal').hidden=true;$('#openAdmProfileBtn').setAttribute('aria-expanded','false');return}
 if(x=g('[data-admttday]')){admTtDay=x.dataset.admttday;renderAdmTtSchedule();return}
 if(x=g('[data-admttview]')){admTtView=x.dataset.admttview;renderAdmTtSchedule();return}
@@ -602,7 +702,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tv').hidden
 document.addEventListener('dragover',e=>{if(e.target.closest('#drop')){e.preventDefault();$('#drop').classList.add('over')}});document.addEventListener('dragleave',e=>{if(e.target.closest('#drop'))$('#drop').classList.remove('over')});
 document.addEventListener('drop',e=>{if(e.target.closest('#drop')){e.preventDefault();$('#drop').classList.remove('over');save(e.dataTransfer.files[0])}});
 window.addEventListener('storage',e=>{if(e.key==='cm_feedback'&&tab==='msg'&&$('#tb')){$('#tb').innerHTML=body();toast('New message from a student')}});
-window.addEventListener('hashchange',()=>{day=null;q='';page()});
+window.addEventListener('hashchange',()=>{day=null;q='';if(location.hash&&location.hash!=='#/')admView='classes';page()});
 setInterval(()=>{if($('#now'))$('#now').innerHTML=nowHtml()},30000);
 page();
 </script>
