@@ -589,6 +589,7 @@ $('#app').innerHTML=`<div class="stu-wire">
 </div>`;
 renderStuProfile();renderStuStage();fetchStudentLectures();fetchStudentOverview();fetchProfileAndNews();fetchStuTablesAndSlots();
 if(window.ClassMitraAnnouncements){window.ClassMitraAnnouncements.init({apiBase:API,getToken:STU_TOK,onToast:toast,onUpdate:list=>{stuNews=list;renderStuAnnStrip();renderStuNews()}})}
+window.addEventListener('focus',()=>{fetchStudentOverview()});
 }
 function drawAtt(){
 const mBox=$('#stuMeta');
@@ -715,7 +716,7 @@ if(e.target.id==='deployProjBtn'){
   fetch(API+'/api/manage/subject/projects/deploy',{method:'POST',headers:AH(),body:fd}).then(async r=>{if(!r.ok){const j=await r.json().catch(()=>({}));toast(j.detail||'Deploy failed');e.target.disabled=false;e.target.textContent='🚀 Deploy Free Now';return}toast('Project Deployed Live!');await openSubjectScreen(activeSubj.subject,activeSubj.day,activeSubj.time,activeSubj.staff,'proj')}).catch(()=>{e.target.disabled=false;e.target.textContent='🚀 Deploy Free Now'});
   return;
 }
-const svw=e.target.closest('[data-stuview]');if(svw){stuView=svw.dataset.stuview;setTrail([{label:svw.textContent.trim()}]);renderStuStage();return}
+const svw=e.target.closest('[data-stuview]');if(svw){stuView=svw.dataset.stuview;setTrail([{label:svw.textContent.trim()}]);renderStuStage();if(stuView==='attendance')fetchStudentOverview();return}
 const tmd=e.target.closest('[data-ttmode]');if(tmd){ttMode=tmd.dataset.ttmode;renderStuTimetableGrid();return}
 if(e.target.closest('#closeStuProf')||e.target.id==='stuProfileModal'){$('#stuProfileModal').hidden=true;$('#openStuProfileBtn').setAttribute('aria-expanded','false');return}
 const td=e.target.closest('[data-ttday]');if(td){ttDay=td.dataset.ttday;renderStuTimetableGrid();return}

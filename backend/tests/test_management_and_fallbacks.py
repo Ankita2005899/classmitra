@@ -931,10 +931,51 @@ def test_targeted_announcements_popup_claims_and_5min_expiry():
 
     # 6. DB table & static UI wiring checks
     assert "announcement_responses" in set(sa_inspect(engine).get_table_names())
+    assert 'id="stuLookupCard"' in client.get("/admin.html").text
     assert "announcement_popup.js" in client.get("/student.html").text
     assert "annTargetRole" in client.get("/admin.html").text and "announcement_popup.js" in client.get("/admin.html").text
     assert "hodAnnRole" in client.get("/hod.html").text and "announcement_popup.js" in client.get("/hod.html").text
     assert "cmAnnAcceptBtn" in client.get("/static/announcement_popup.js").text
+
+
+def test_faculty_presenti_checkbox_roster_updates_student_subject_dashboard():
+    """Faculty Presenti selects Dept -> Year -> Div -> faculty's allotted subject, lists all division students with details, and checkbox attendance increases that subject on student dashboard."""
+    tok_hod, _ = _signup_admin(name="HOD Pres", email="hod.pres@college.edu", emp="HOD980", dept="AIDS", designation="Head of Department")
+    tok_prof, _ = _signup_admin(name="Prof ML", email="prof.ml@college.edu", emp="EMP981", dept="AIDS", designation="Teacher")
+    tok_s1, _ = _signup_student(name="Anvi Rao", email="anvi.te@college.edu", roll="311", dept="AI & Data Science", div="A", year="TE")
+    tok_s2, _ = _signup_student(name="Rohan Deshmukh", email="rohan.te@college.edu", roll="312", dept="AI & Data Science", div="A", year="TE")
+    # Different division student should NOT appear in TE Div A roster
+    _signup_student(name="Other Div", email="other.teb@college.edu", roll="321", dept="AI & Data Science", div="B", year="TE")
+
+    assert client.post("/api/manage/admin/staff", headers={"Authorization": f"Bearer {tok_hod}"}, json={
+        "staff_email": "prof.ml@college.edu", "subject": "Machine Learning", "department": "AIDS", "year": "TE", "division": "A",
+    }).status_code == 201
+
+    roster = client.get("/api/manage/admin/presenti-roster?department=AIDS&year=TE&division=A", headers={"Authorization": f"Bearer {tok_prof}"})
+    assert roster.status_code == 200
+    rd = roster.json()
+    assert "Machine Learning" in rd["faculty_subjects"]
+    assert rd["selected_subject"] == "Machine Learning"
+    rolls = {s["roll_number"]: s for s in rd["students"]}
+    assert "311" in rolls and "312" in rolls and "321" not in rolls
+    assert rolls["311"]["email"] == "anvi.te@college.edu"
+
+    # Clicking checkbox for Anvi marks +1 Present for Machine Learning
+    mk = client.post("/api/manage/admin/attendance", headers={"Authorization": f"Bearer {tok_prof}"}, json={
+        "student_id": rolls["311"]["id"], "roll_number": "311", "student_name": "Anvi Rao",
+        "department": "AIDS", "year": "TE", "division": "A",
+        "subject": "Machine Learning", "present_delta": 1, "total_delta": 1,
+    })
+    assert mk.status_code == 200 and mk.json()["present"] == 1
+
+    # Verify Student Dashboard attendance immediately shows Machine Learning: 1/1
+    ov = client.get("/api/manage/student/overview", headers={"Authorization": f"Bearer {tok_s1}"}).json()
+    ml = next(x for x in ov["attendance"] if x["subject"] == "Machine Learning")
+    assert ml["present"] == 1 and ml["total"] == 1
+
+    adm_html = client.get("/admin.html").text
+    assert all(k in adm_html for k in ("prDept", "prYear", "prDiv", "prSubj", "pres-chk"))
+
 
 
 

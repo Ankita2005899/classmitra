@@ -194,11 +194,26 @@ def _find_allocated_staff(db: Session, college: str, subject: str, dept: str, di
 @router.get("/student/overview")
 def student_overview(student: Student = Depends(_student), db: Session = Depends(get_db)):
     """Read-only attendance + student profile + submitted assignments/activities."""
+    stu_yr = _student_year(db, student)
+    stu_dept = _dept_code(student.department)
+    stu_div = (student.division or "A").strip().upper()
     att_rows = db.scalars(select(StudentAttendance).where(StudentAttendance.student_id == student.id)).all()
     by_sub = {r.subject: {"subject": r.subject, "present": r.present_count, "total": r.total_count} for r in att_rows}
-    attendance = [by_sub.get(s, {"subject": s, "present": 0, "total": 0}) for s in DEFAULT_SUBS]
+    slot_subjs = []
+    for sl in db.scalars(
+        select(HodSlotAllotment).where(
+            HodSlotAllotment.college == student.college,
+            HodSlotAllotment.department == stu_dept,
+            HodSlotAllotment.year == stu_yr,
+            HodSlotAllotment.division == stu_div,
+        )
+    ).all():
+        if sl.subject and sl.subject not in slot_subjs:
+            slot_subjs.append(sl.subject)
+    base_subs = slot_subjs if slot_subjs else DEFAULT_SUBS
+    attendance = [by_sub.get(s, {"subject": s, "present": 0, "total": 0}) for s in base_subs]
     for k, v in by_sub.items():
-        if k not in DEFAULT_SUBS:
+        if k not in base_subs:
             attendance.append(v)
 
     subs = db.scalars(
@@ -401,7 +416,10 @@ def admin_mark_attendance(b: AttendanceMarkIn, admin: Admin = Depends(_admin), d
         )
         db.add(row)
     row.present_count = max(0, row.present_count + b.present_delta)
-    row.total_count = max(row.present_count, row.total_count + max(b.present_delta, b.total_delta))
+    if b.total_delta < 0 and b.present_delta <= 0:
+        row.total_count = max(row.present_count, row.total_count + b.total_delta)
+    else:
+        row.total_count = max(row.present_count, row.total_count + max(b.present_delta, b.total_delta))
     row.updated_at = _now()
     db.commit()
     try:
@@ -536,6 +554,120 @@ def admin_students_by_div(
             "submissions_count": sub_cnt,
         })
     return out
+
+
+@router.get("/admin/presenti-roster")
+def admin_presenti_roster(
+    department: str = "",
+    year: str = "",
+    division: str = "",
+    subject: str = "",
+    admin: Admin = Depends(_admin),
+    db: Session = Depends(get_db),
+):
+    """Return enrolled division students with full details + faculty's allotted subject(s) for checkbox Presenti."""
+    _ensure()
+    alloc_rows = db.scalars(
+        select(StaffAllocation).where(StaffAllocation.college == admin.college, StaffAllocation.admin_id == admin.id)
+    ).all()
+    slot_rows = db.scalars(
+        select(HodSlotAllotment).where(HodSlotAllotment.college == admin.college, HodSlotAllotment.staff_admin_id == admin.id)
+    ).all()
+
+    faculty_scopes = []
+    seen_scopes = set()
+    for src in list(slot_rows) + list(alloc_rows):
+        d = _dept_code(src.department) if getattr(src, "department", "") and src.department != "ALL" else ""
+        y = (getattr(src, "year", "") or "").upper()
+        dv = (getattr(src, "division", "") or "").upper()
+        if d and y in YEAR_SET and dv in DIV_SET and (d, y, dv) not in seen_scopes:
+            seen_scopes.add((d, y, dv))
+            faculty_scopes.append({"department": d, "year": y, "division": dv})
+
+    d_target = _dept_code(department) if (department or "").strip() else (
+        faculty_scopes[0]["department"] if faculty_scopes else _dept_code((admin.departments or "COMP").split(",")[0])
+    )
+    y_target = _normalize_year(year, "") if (year or "").strip() else (
+        faculty_scopes[0]["year"] if faculty_scopes else "FE"
+    )
+    dv_target = (division or "").strip().upper() or (faculty_scopes[0]["division"] if faculty_scopes else "A")
+
+    faculty_subjects = []
+    for src in list(slot_rows) + list(alloc_rows):
+        sd = _dept_code(src.department) if getattr(src, "department", "") and src.department != "ALL" else "ALL"
+        sy = (getattr(src, "year", "") or "ALL").upper()
+        sdv = (getattr(src, "division", "") or "ALL").upper()
+        if sd in ("ALL", d_target) and sy in ("ALL", y_target) and sdv in ("ALL", dv_target):
+            if src.subject and src.subject not in faculty_subjects:
+                faculty_subjects.append(src.subject)
+
+    if not faculty_subjects:
+        for src in list(slot_rows) + list(alloc_rows):
+            if src.subject and src.subject not in faculty_subjects:
+                faculty_subjects.append(src.subject)
+
+    div_subjects = []
+    for sl in db.scalars(
+        select(HodSlotAllotment).where(
+            HodSlotAllotment.college == admin.college,
+            HodSlotAllotment.department == d_target,
+            HodSlotAllotment.year == y_target,
+            HodSlotAllotment.division == dv_target,
+        )
+    ).all():
+        if sl.subject and sl.subject not in div_subjects:
+            div_subjects.append(sl.subject)
+
+    avail = faculty_subjects or div_subjects or DEFAULT_SUBS
+    sel_subj = (subject or "").strip()
+    if not sel_subj:
+        sel_subj = avail[0]
+    subj_lower = sel_subj.lower()
+
+    students = db.scalars(select(Student).where(Student.college == admin.college).order_by(Student.roll_number)).all()
+    roster = []
+    for s in students:
+        if _dept_code(s.department) != d_target:
+            continue
+        s_yr = _student_year(db, s)
+        if s_yr != y_target:
+            continue
+        if (s.division or "A").strip().upper() != dv_target:
+            continue
+        atts = db.scalars(select(StudentAttendance).where(StudentAttendance.student_id == s.id)).all()
+        tot_p = sum(a.present_count for a in atts)
+        tot_c = sum(a.total_count for a in atts)
+        s_row = next((a for a in atts if a.subject.strip().lower() == subj_lower), None)
+        sp = s_row.present_count if s_row else 0
+        st = s_row.total_count if s_row else 0
+        roster.append({
+            "id": s.id,
+            "roll_number": s.roll_number,
+            "name": s.name,
+            "email": s.email,
+            "college": s.college,
+            "department": s.department,
+            "department_code": d_target,
+            "year": s_yr,
+            "division": s.division,
+            "subject_present": sp,
+            "subject_total": st,
+            "subject_pct": round(sp * 100 / st) if st else 0,
+            "overall_present": tot_p,
+            "overall_total": tot_c,
+            "overall_pct": round(tot_p * 100 / tot_c) if tot_c else 0,
+        })
+
+    return {
+        "department": d_target,
+        "year": y_target,
+        "division": dv_target,
+        "selected_subject": sel_subj,
+        "faculty_subjects": faculty_subjects,
+        "division_subjects": div_subjects,
+        "faculty_scopes": faculty_scopes,
+        "students": roster,
+    }
 
 
 @router.get("/admin/student-lookup")
