@@ -122,15 +122,37 @@ select:focus,input:focus,textarea:focus{outline:none;border-color:var(--board)}
 
     <section class="card">
       <h2>Allot Subject &amp; Period (Live Free-Staff &amp; Daily Lecture Advisor)</h2>
-      <p class="sub">Pick a Time Slot &amp; enter a Subject — teachers who are <b>FREE</b> at that time and took <b>fewer lectures today</b> are highlighted first.</p>
+      <p class="sub">Pick a Time Slot &amp; choose or type a Subject — teachers who are <b>FREE</b> at that time and took <b>fewer lectures today</b> are highlighted first.</p>
       <div class="allot-form">
         <label class="flb">Time Slot<select id="alSlot"></select></label>
-        <label class="flb">Subject<input id="alSubject" type="text" placeholder="e.g. DSA / DBMS / Subject 1" value="Subject 1"></label>
+        <label class="flb">Pick Subject<select id="alSubjectPick"><option value="">-- Select Managed Subject --</option></select></label>
+        <label class="flb">Subject<input id="alSubject" type="text" list="hodSubjDatalist" placeholder="e.g. DSA / DBMS / Subject 1" value="Subject 1"></label>
         <label class="flb">Assign Teacher<select id="alTeacher"></select></label>
         <button type="button" class="btn go" id="allotBtn">✅ Allot Teacher to Slot</button>
       </div>
+      <datalist id="hodSubjDatalist"></datalist>
       <h3 style="margin:6px 0 8px">Staff Availability &amp; Daily Lecture Load (<span id="loadDayLbl">Monday · 09:00-10:00</span>)</h3>
       <div class="staff-list" id="hodStaffList">Loading staff availability…</div>
+    </section>
+
+    <section class="card" id="hodSubjectMgrCard">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+        <div>
+          <h2>📚 Manage Department Subjects (Assign to Teachers or HOD)</h2>
+          <p class="sub" style="margin:0">Give any subject to a <b>Teacher</b> or to the <b>HOD</b> herself to teach. Reassigning updates timetables, Presenti rosters, and submissions together.</p>
+        </div>
+        <span class="badge" id="hodSubjCountBadge">0 Subject Assignments</span>
+      </div>
+      <div class="allot-form" style="margin-top:12px">
+        <label class="flb">Subject Name<input id="hmSubjInput" type="text" list="hodSubjDatalist" placeholder="e.g. Machine Learning / DSA"></label>
+        <label class="flb">Year<select id="hmYear"><option value="ALL">All Years</option><option value="FE">FE</option><option value="SE">SE</option><option value="TE">TE</option><option value="BE">BE</option></select></label>
+        <label class="flb">Division<select id="hmDiv"><option value="ALL">All Divs</option><option value="A">Div A</option><option value="B">Div B</option><option value="C">Div C</option><option value="D">Div D</option></select></label>
+        <label class="flb">Give To (Teacher / HOD)<select id="hmTeacher"></select></label>
+        <button type="button" class="btn go" id="hmSaveBtn">➕ Assign Subject</button>
+        <button type="button" class="btn b" id="hmGiveMeBtn">👩‍🏫 Give to Me (HOD)</button>
+        <button type="button" class="btn g" id="hmCancelEditBtn" hidden>Cancel Edit</button>
+      </div>
+      <div class="staff-list" id="hodSubjectMgrList">Loading managed subjects…</div>
     </section>
 
     <section class="card">
@@ -390,8 +412,92 @@ async function loadHodOverview(){
     const items=ys[y]||[];
     return `<div class="yr-box"><h3>${y} (${items.length} slot${items.length===1?'':'s'})</h3>${items.length?items.map(it=>`<div class="yr-item"><b>Div ${esc(it.division)} · ${esc(it.day_of_week)} ${esc(it.time_slot)}</b><br>${esc(it.subject)} · <span style="color:var(--board)">${esc(it.staff_name)}</span></div>`).join(''):'<p class="sub" style="margin:0">No slots allotted yet.</p>'}</div>`;
   }).join('');
+  renderSubjectManager();
   setTrail();
   loadHodDivisionLiveImg();
+}
+
+let editingAllocId=null;
+function renderSubjectManager(){
+  const dl=$('#hodSubjDatalist'),sp=$('#alSubjectPick');
+  const subjs=(hodData&&hodData.dept_subjects)||[];
+  if(dl)dl.innerHTML=subjs.map(s=>`<option value="${esc(s)}"></option>`).join('');
+  if(sp){
+    const cur=($('#alSubject')?$('#alSubject').value:'')||'';
+    sp.innerHTML='<option value="">-- Select Managed Subject --</option>'+subjs.map(s=>`<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    if(subjs.includes(cur))sp.value=cur;
+  }
+  const hmSel=$('#hmTeacher');
+  const staff=(hodData&&hodData.staff_status)||[];
+  if(hmSel){
+    const prev=hmSel.value;
+    hmSel.innerHTML=staff.map(st=>{
+      const isHod=/hod|head/i.test(st.designation||'')||(prof&&prof.id===st.admin_id);
+      const tag=isHod?(prof&&prof.id===st.admin_id?'HOD · You':'HOD'):(st.designation||'Teacher');
+      return `<option value="${st.admin_id}">${esc(st.name)} (${esc(tag)})</option>`;
+    }).join('');
+    if(prev&&staff.some(s=>String(s.admin_id)===String(prev)))hmSel.value=prev;
+  }
+  const allocs=(hodData&&hodData.subject_allocations)||[];
+  if($('#hodSubjCountBadge'))$('#hodSubjCountBadge').textContent=`${allocs.length} Subject Assignment${allocs.length===1?'':'s'}`;
+  const box=$('#hodSubjectMgrList');
+  if(!box)return;
+  if(!allocs.length){
+    box.innerHTML='<p class="sub" style="margin:4px 0">No department subjects assigned yet. Add one above to give a subject to a Teacher or HOD.</p>';
+    return;
+  }
+  box.innerHTML=allocs.map(al=>{
+    const roleTag=al.is_hod?'HOD':'Teacher';
+    const opts=staff.map(st=>{
+      const isHod=/hod|head/i.test(st.designation||'')||(prof&&prof.id===st.admin_id);
+      const tag=isHod?(prof&&prof.id===st.admin_id?'HOD · You':'HOD'):(st.designation||'Teacher');
+      return `<option value="${st.admin_id}" ${st.admin_id===al.staff_admin_id?'selected':''}>${esc(st.name)} (${esc(tag)})</option>`;
+    }).join('');
+    return `<div class="st-row ${al.is_hod?'rec':''}">
+      <div>
+        <b>${esc(al.subject)}</b>
+        <span class="tg prac">${esc(al.department)} · ${esc(al.year)} · Div ${esc(al.division)}</span>
+        <span class="tg ${al.is_hod?'rec':'y'}">${esc(al.staff_name)} (${esc(roleTag)})</span>
+        <span class="tg ${al.slot_count?'y':'n'}">${al.slot_count} slot${al.slot_count===1?'':'s'} in timetable</span>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <select data-hmreassign-sel="${al.alloc_id}" style="min-width:190px;padding:6px 8px">${opts}</select>
+        <button type="button" class="btn go sm" data-hmreassign="${al.alloc_id}">Save Faculty</button>
+        ${prof&&prof.id!==al.staff_admin_id?`<button type="button" class="btn b sm" data-hmself="${al.alloc_id}">Give to Me (HOD)</button>`:''}
+        <button type="button" class="btn g sm" data-hmuse="${esc(al.subject)}">Allot Slot</button>
+        <button type="button" class="btn g sm" data-hmdelalloc="${al.alloc_id}" style="color:var(--alert)">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function saveManagedSubject(opts){
+  const o=opts||{};
+  const subj=(o.subject!=null?o.subject:($('#hmSubjInput').value||'')).trim();
+  if(!subj){toast('Enter a subject name first.');return}
+  const tid=o.staff_admin_id!=null?+o.staff_admin_id:(+$('#hmTeacher').value||(prof&&prof.id));
+  const payload={
+    alloc_id:o.alloc_id!=null?o.alloc_id:editingAllocId,
+    subject:subj,
+    staff_admin_id:tid,
+    department:$('#fDept').value,
+    year:o.year!=null?o.year:$('#hmYear').value,
+    division:o.division!=null?o.division:$('#hmDiv').value,
+    sync_slots:true,
+  };
+  const r=await fetch(API+'/api/manage/hod/manage-subject',{method:'POST',headers:{...AH(),'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){toast(j.detail||'Could not save subject assignment.');return}
+  editingAllocId=null;
+  if($('#hmCancelEditBtn'))$('#hmCancelEditBtn').hidden=true;
+  if($('#hmSaveBtn'))$('#hmSaveBtn').textContent='➕ Assign Subject';
+  if(!o.alloc_id&&$('#hmSubjInput'))$('#hmSubjInput').value='';
+  const syncMsg=j.synced_slots?` · Synced ${j.synced_slots} timetable slot(s)`:'';
+  const warnMsg=(j.skipped_conflicts&&j.skipped_conflicts.length)?` (Skipped ${j.skipped_conflicts.length} busy slot conflict)`:'';
+  setTrail([`Assigned ${j.subject} -> ${j.staff_name}`]);
+  toast(`Saved ${j.subject} -> ${j.staff_name}${syncMsg}${warnMsg}`);
+  loadHodOverview();
+  loadHodMySchedule();
 }
 
 async function loadHodDivisionLiveImg(){
@@ -436,6 +542,7 @@ async function allotSlot(overrideTeacherId){
 }
 
 document.addEventListener('change',e=>{
+  if(e.target.id==='alSubjectPick'&&e.target.value&&$('#alSubject')){$('#alSubject').value=e.target.value}
   if(e.target.id==='hodAnnRole'){
     const r=e.target.value;
     if($('#hodAnnYearWrap'))$('#hodAnnYearWrap').hidden=(r==='hod');
@@ -478,6 +585,37 @@ document.addEventListener('click',e=>{
     return;
   }
   if(e.target.id==='allotBtn'){allotSlot();return}
+  if(e.target.id==='hmSaveBtn'){saveManagedSubject();return}
+  if(e.target.id==='hmGiveMeBtn'){if(prof&&prof.id)saveManagedSubject({staff_admin_id:prof.id});else toast('Loading HOD profile...');return}
+  if(e.target.id==='hmCancelEditBtn'){editingAllocId=null;$('#hmCancelEditBtn').hidden=true;$('#hmSaveBtn').textContent='➕ Assign Subject';$('#hmSubjInput').value='';return}
+  const hmr=e.target.closest('[data-hmreassign]');
+  if(hmr){
+    const aid=+hmr.dataset.hmreassign;
+    const al=((hodData&&hodData.subject_allocations)||[]).find(x=>x.alloc_id===aid);
+    const sel=document.querySelector(`[data-hmreassign-sel="${aid}"]`);
+    if(al&&sel)saveManagedSubject({alloc_id:aid,subject:al.subject,staff_admin_id:+sel.value,year:al.year,division:al.division});
+    return;
+  }
+  const hms=e.target.closest('[data-hmself]');
+  if(hms){
+    const aid=+hms.dataset.hmself;
+    const al=((hodData&&hodData.subject_allocations)||[]).find(x=>x.alloc_id===aid);
+    if(al&&prof&&prof.id)saveManagedSubject({alloc_id:aid,subject:al.subject,staff_admin_id:prof.id,year:al.year,division:al.division});
+    return;
+  }
+  const hmu=e.target.closest('[data-hmuse]');
+  if(hmu){
+    if($('#alSubject'))$('#alSubject').value=hmu.dataset.hmuse;
+    if($('#alSubjectPick'))$('#alSubjectPick').value=hmu.dataset.hmuse;
+    toast(`Selected ${hmu.dataset.hmuse} for slot allotment`);
+    window.scrollTo({top:0,behavior:'smooth'});
+    return;
+  }
+  const hmdel=e.target.closest('[data-hmdelalloc]');
+  if(hmdel){
+    fetch(API+'/api/manage/admin/staff/'+hmdel.dataset.hmdelalloc,{method:'DELETE',headers:AH()}).then(r=>{if(r.ok){toast('Subject assignment removed');loadHodOverview();loadHodMySchedule()}});
+    return;
+  }
   if(e.target.id==='openEditProf'){
     $('#hodProfileModal').hidden=true;
     const p=prof||{};$('#epName').value=p.name||'';$('#epPhone').value=p.phone||'';$('#epCity').value=p.city||'';

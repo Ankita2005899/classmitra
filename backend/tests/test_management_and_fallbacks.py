@@ -977,5 +977,76 @@ def test_faculty_presenti_checkbox_roster_updates_student_subject_dashboard():
     assert all(k in adm_html for k in ("prDept", "prYear", "prDiv", "prSubj", "pres-chk"))
 
 
+def test_hod_manage_subjects_between_teachers_and_hod():
+    """HOD can add/view all department subjects and give/reassign any subject to Teachers or to the HOD herself."""
+    tok_hod, _ = _signup_admin(name="Dr. Meera HOD", email="meera.hod@college.edu", emp="HOD990", dept="AIDS", designation="Head of Department")
+    tok_t1, _ = _signup_admin(name="Prof. Kunal Verma", email="kunal.v@college.edu", emp="EMP991", dept="AIDS", designation="Teacher")
+    hod_id = client.get("/api/manage/profile", headers={"Authorization": f"Bearer {tok_hod}"}).json()["id"]
+    t1_id = client.get("/api/manage/profile", headers={"Authorization": f"Bearer {tok_t1}"}).json()["id"]
+
+    # 1. Assign a new subject ("Deep Learning") to Prof. Kunal via manage-subject
+    r_add = client.post(
+        "/api/manage/hod/manage-subject",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+        json={"subject": "Deep Learning", "staff_admin_id": t1_id, "department": "AIDS", "year": "TE", "division": "A"},
+    )
+    assert r_add.status_code == 201, r_add.text
+    alloc_id = r_add.json()["alloc_id"]
+    assert r_add.json()["subject"] == "Deep Learning" and r_add.json()["staff_admin_id"] == t1_id
+
+    # Also allot a timetable period for Deep Learning with Prof. Kunal
+    r_slot = client.post(
+        "/api/manage/hod/allot-slot",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+        json={
+            "department": "AIDS", "year": "TE", "division": "A",
+            "day_of_week": "Monday", "time_slot": "09:00-10:00",
+            "subject": "Deep Learning", "staff_admin_id": t1_id,
+        },
+    )
+    assert r_slot.status_code == 201
+
+    # Overview includes dept_subjects & subject_allocations with slot_count == 1
+    ov = client.get("/api/manage/hod/overview?department=AIDS&year=TE&division=A", headers={"Authorization": f"Bearer {tok_hod}"}).json()
+    assert "Deep Learning" in ov["dept_subjects"]
+    dl_alloc = next(a for a in ov["subject_allocations"] if a["alloc_id"] == alloc_id)
+    assert dl_alloc["staff_admin_id"] == t1_id and dl_alloc["slot_count"] == 1 and dl_alloc["is_hod"] is False
+
+    # 2. Reassign ("Give") Deep Learning to HOD herself -> syncs existing timetable slot + unlocks Presenti for HOD
+    r_self = client.post(
+        "/api/manage/hod/manage-subject",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+        json={
+            "alloc_id": alloc_id, "subject": "Deep Learning",
+            "staff_admin_id": hod_id, "department": "AIDS", "year": "TE", "division": "A",
+        },
+    )
+    assert r_self.status_code == 201
+    assert r_self.json()["staff_admin_id"] == hod_id and r_self.json()["synced_slots"] == 1
+
+    ov2 = client.get("/api/manage/hod/overview?department=AIDS&year=TE&division=A", headers={"Authorization": f"Bearer {tok_hod}"}).json()
+    dl_alloc2 = next(a for a in ov2["subject_allocations"] if a["alloc_id"] == alloc_id)
+    assert dl_alloc2["staff_admin_id"] == hod_id and dl_alloc2["is_hod"] is True and dl_alloc2["slot_count"] == 1
+
+    # HOD's personal schedule and Presenti faculty subjects now show Deep Learning
+    hod_sched = client.get("/api/manage/admin/my-schedule", headers={"Authorization": f"Bearer {tok_hod}"}).json()
+    assert any(s["subject"] == "Deep Learning" for s in hod_sched["slots"])
+    hod_roster = client.get("/api/manage/admin/presenti-roster?department=AIDS&year=TE&division=A", headers={"Authorization": f"Bearer {tok_hod}"}).json()
+    assert "Deep Learning" in hod_roster["faculty_subjects"]
+
+    # 3. Assign another subject ("Ethics in AI") directly to HOD
+    r_hod_subj = client.post(
+        "/api/manage/hod/manage-subject",
+        headers={"Authorization": f"Bearer {tok_hod}"},
+        json={"subject": "Ethics in AI", "staff_admin_id": hod_id, "department": "AIDS", "year": "BE", "division": "A"},
+    )
+    assert r_hod_subj.status_code == 201 and r_hod_subj.json()["staff_admin_id"] == hod_id
+
+    # 4. Verify hod.html wires the subject manager UI controls
+    hod_html = client.get("/hod.html").text
+    assert all(k in hod_html for k in ("hodSubjectMgrList", "hmSaveBtn", "hmGiveMeBtn", "alSubjectPick"))
+
+
+
 
 

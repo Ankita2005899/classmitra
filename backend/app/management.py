@@ -1657,6 +1657,52 @@ def hod_overview(
             for s in ys
         ]
 
+    # Department Subject Allocations (both Teachers & HOD) so HOD can give/reassign/remove any subject
+    admins_by_id = {st.id: st for st in admins}
+    all_allocs = db.scalars(
+        select(StaffAllocation)
+        .where(StaffAllocation.college == admin.college)
+        .order_by(StaffAllocation.subject, StaffAllocation.year, StaffAllocation.division, StaffAllocation.id)
+    ).all()
+    subject_allocations = []
+    dept_subj_seen: dict[str, str] = {}
+    for al in all_allocs:
+        al_dept = _dept_code(al.department or "ALL") if (al.department or "").upper() != "ALL" else "ALL"
+        if al_dept not in (dept, "ALL"):
+            continue
+        st = admins_by_id.get(al.admin_id)
+        al_yr = (al.year or "ALL").strip().upper()
+        al_div = (al.division or "ALL").strip().upper()
+        al_subj_low = (al.subject or "").strip().lower()
+        slot_cnt = sum(
+            1 for s in dept_slots
+            if s.staff_admin_id == al.admin_id
+            and (s.subject or "").strip().lower() == al_subj_low
+            and (al_yr in ("ALL", "") or (s.year or "").upper() == al_yr)
+            and (al_div in ("ALL", "") or (s.division or "").upper() == al_div)
+        )
+        desig = (st.designation if st else "Teacher") or "Teacher"
+        subject_allocations.append({
+            "alloc_id": al.id,
+            "subject": al.subject,
+            "staff_admin_id": al.admin_id,
+            "staff_name": st.name if st else al.staff_name,
+            "staff_email": st.email if st else al.staff_email,
+            "staff_designation": desig,
+            "is_hod": "hod" in desig.lower() or "head" in desig.lower() or al.admin_id == admin.id,
+            "department": al_dept,
+            "year": al_yr,
+            "division": al_div,
+            "slot_count": slot_cnt,
+        })
+        if al.subject and al_subj_low not in dept_subj_seen:
+            dept_subj_seen[al_subj_low] = al.subject.strip()
+    for s in dept_slots:
+        low = (s.subject or "").strip().lower()
+        if low and low not in dept_subj_seen:
+            dept_subj_seen[low] = s.subject.strip()
+    dept_subjects = sorted(dept_subj_seen.values(), key=lambda x: x.lower())
+
     return {
         "department": dept,
         "year": yr,
@@ -1671,6 +1717,155 @@ def hod_overview(
         "slot_grid": grid,
         "staff_status": staff_status,
         "dept_year_schedule": dept_summary,
+        "subject_allocations": subject_allocations,
+        "dept_subjects": dept_subjects,
+    }
+
+
+class HodSubjectAssignIn(BaseModel):
+    alloc_id: int | None = None
+    subject: str
+    staff_admin_id: int | None = None
+    department: str
+    year: str = "ALL"
+    division: str = "ALL"
+    sync_slots: bool = True
+
+
+@router.post("/hod/manage-subject", status_code=201)
+def hod_manage_subject(b: HodSubjectAssignIn, admin: Admin = Depends(_admin), db: Session = Depends(get_db)):
+    """Create or reassign a department subject allocation to any Teacher or to the HOD herself."""
+    _ensure()
+    subj = (b.subject or "").strip()[:100]
+    if not subj:
+        raise HTTPException(422, "Subject name is required.")
+    dept = _dept_code(b.department or (admin.departments or "COMP").split(",")[0])
+    yr = (b.year or "ALL").strip().upper()[:20] or "ALL"
+    div = (b.division or "ALL").strip().upper()[:10] or "ALL"
+    teacher = db.get(Admin, b.staff_admin_id or admin.id)
+    if not teacher or teacher.college != admin.college:
+        raise HTTPException(404, "Selected teacher / HOD not found in your college.")
+
+    synced_slots = 0
+    skipped_conflicts: list[str] = []
+
+    if b.alloc_id:
+        row = db.get(StaffAllocation, b.alloc_id)
+        if not row or row.college != admin.college:
+            raise HTTPException(404, "Subject allocation not found.")
+        old_admin_id = row.admin_id
+        old_subj_low = (row.subject or "").strip().lower()
+        old_dept = _dept_code(row.department or dept) if (row.department or "").upper() != "ALL" else dept
+        old_yr = (row.year or "ALL").strip().upper()
+        old_div = (row.division or "ALL").strip().upper()
+
+        dup = db.scalar(
+            select(StaffAllocation).where(
+                StaffAllocation.college == admin.college,
+                StaffAllocation.admin_id == teacher.id,
+                StaffAllocation.department == dept,
+                StaffAllocation.year == yr,
+                StaffAllocation.division == div,
+                StaffAllocation.subject == subj,
+                StaffAllocation.id != row.id,
+            )
+        )
+        if dup:
+            db.delete(row)
+            row = dup
+        else:
+            row.admin_id = teacher.id
+            row.staff_name = teacher.name
+            row.staff_email = teacher.email
+            row.department = dept
+            row.year = yr
+            row.division = div
+            row.subject = subj
+
+        if b.sync_slots and old_subj_low:
+            cand_slots = db.scalars(
+                select(HodSlotAllotment).where(
+                    HodSlotAllotment.college == admin.college,
+                    HodSlotAllotment.department == old_dept,
+                    HodSlotAllotment.staff_admin_id == old_admin_id,
+                )
+            ).all()
+            for sl in cand_slots:
+                if (sl.subject or "").strip().lower() != old_subj_low:
+                    continue
+                if old_yr not in ("ALL", "") and (sl.year or "").upper() != old_yr:
+                    continue
+                if old_div not in ("ALL", "") and (sl.division or "").upper() != old_div:
+                    continue
+                conflict = db.scalar(
+                    select(HodSlotAllotment).where(
+                        HodSlotAllotment.college == admin.college,
+                        HodSlotAllotment.staff_admin_id == teacher.id,
+                        HodSlotAllotment.day_of_week == sl.day_of_week,
+                        HodSlotAllotment.time_slot == sl.time_slot,
+                        HodSlotAllotment.id != sl.id,
+                    )
+                )
+                if conflict:
+                    skipped_conflicts.append(
+                        f"{sl.day_of_week} {sl.time_slot} ({sl.department} {sl.year}-{sl.division})"
+                    )
+                    continue
+                sl.staff_admin_id = teacher.id
+                sl.staff_name = teacher.name
+                sl.staff_email = teacher.email
+                sl.subject = subj
+                sl.updated_at = _now()
+                synced_slots += 1
+    else:
+        row = db.scalar(
+            select(StaffAllocation).where(
+                StaffAllocation.college == admin.college,
+                StaffAllocation.admin_id == teacher.id,
+                StaffAllocation.department == dept,
+                StaffAllocation.year == yr,
+                StaffAllocation.division == div,
+                StaffAllocation.subject == subj,
+            )
+        )
+        if not row:
+            row = StaffAllocation(
+                admin_id=teacher.id,
+                college=admin.college,
+                staff_name=teacher.name,
+                staff_email=teacher.email,
+                department=dept,
+                year=yr,
+                division=div,
+                subject=subj,
+            )
+            db.add(row)
+
+    db.commit()
+    db.refresh(row)
+
+    cls_tbl = provision_class_subject_table(db, teacher, dept, yr, div, subj)
+    try:
+        log_staff_work(
+            db, admin, "hod_manage_subject",
+            f"Managed subject {subj} ({dept} {yr}-{div}) -> {teacher.name} ({teacher.designation})",
+            department=dept, year=yr, division=div, subject=subj,
+        )
+    except Exception:
+        pass
+    return {
+        "ok": True,
+        "alloc_id": row.id,
+        "subject": row.subject,
+        "staff_admin_id": row.admin_id,
+        "staff_name": row.staff_name,
+        "staff_designation": teacher.designation,
+        "department": row.department,
+        "year": row.year,
+        "division": row.division,
+        "synced_slots": synced_slots,
+        "skipped_conflicts": skipped_conflicts,
+        "table_name": cls_tbl,
     }
 
 
