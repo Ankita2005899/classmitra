@@ -1047,6 +1047,50 @@ def test_hod_manage_subjects_between_teachers_and_hod():
     assert all(k in hod_html for k in ("hodSubjectMgrList", "hmSaveBtn", "hmGiveMeBtn", "alSubjectPick"))
 
 
+def test_offline_mode_fallbacks(monkeypatch):
+    """Offline mode bundles local vendor scripts, strips blocking font CDNs, and runs AI/TTS/image/search offline."""
+    from types import SimpleNamespace
+    from app import offline_ai, voice_studio
+
+    for page in ("/login.html", "/student.html", "/admin.html", "/hod.html", "/lecture-studio.html", "/smartboard.html"):
+        html_txt = client.get(page).text
+        assert "fonts.googleapis.com" not in html_txt
+        assert "cdnjs.cloudflare.com" not in html_txt
+    assert client.get("/static/vendor/html2canvas.min.js").status_code == 200
+    assert client.get("/static/vendor/jszip.min.js").status_code == 200
+
+    # Simulate zero internet: no cloud keys, network errors on external services
+    monkeypatch.setattr(voice_studio, "_client", lambda: (None, SimpleNamespace(gemini_model="m", gemini_fallback_models="")))
+    monkeypatch.setattr(voice_studio, "_cloudflare_llm", lambda *a, **kw: (_ for _ in ()).throw(ConnectionError("offline")))
+    monkeypatch.setattr(offline_ai, "_try_ollama", lambda *a, **kw: None)
+    monkeypatch.setattr(voice_studio, "_get", lambda *a, **kw: (_ for _ in ()).throw(OSError("offline")))
+    monkeypatch.setattr(voice_studio, "_cloudflare", lambda *a, **kw: (_ for _ in ()).throw(OSError("offline")))
+    monkeypatch.setattr(voice_studio, "_pollinations", lambda *a, **kw: (_ for _ in ()).throw(OSError("offline")))
+    monkeypatch.setattr(voice_studio, "make_audio", lambda *a, **kw: (_ for _ in ()).throw(OSError("offline")))
+    monkeypatch.setattr(voice_studio, "gtts_fallback", lambda *a, **kw: (_ for _ in ()).throw(OSError("offline")))
+
+    r_an = client.post("/analyze", json={"text": "Binary Search divides sorted arrays in half to find target elements quickly.", "language": "english"})
+    assert r_an.status_code == 200, r_an.text
+    an_d = r_an.json()
+    assert an_d["title"] and len(an_d["key_points"]) >= 1 and set(an_d["images"].keys()) == {"cover", "key_points", "advantages", "disadvantages", "applications", "example"}
+
+    r_ls = client.post("/lesson", json={"points": [[{"kind": "title", "text": "Binary Search"}, {"kind": "point", "text": "Splits sorted array"}]], "language": "english"})
+    assert r_ls.status_code == 200 and len(r_ls.json()["slides"]) == 1
+
+    r_sf = client.post("/smart_format", json={"speech": "Okay let's see today we learn Data Structures and Arrays", "subject": "DSA"})
+    assert r_sf.status_code == 200 and not r_sf.json()["ignore"]
+
+    r_img = client.get("/image?q=Binary+Search+Tree&p=Binary+tree+diagram&style=2d")
+    assert r_img.status_code == 200 and str(r_img.json()["url"]).startswith("data:image/")
+
+    r_srch = client.get("/smart_search?q=India+River+System&subject=Geography")
+    assert r_srch.status_code == 200 and len(r_srch.json()["images"]) >= 5
+
+    r_tts = client.post("/tts", json={"text": "Hello students from offline ClassMitra", "language": "english"})
+    assert r_tts.status_code == 200 and r_tts.json()["audio_url"].endswith(".wav")
+
+
+
 
 
 

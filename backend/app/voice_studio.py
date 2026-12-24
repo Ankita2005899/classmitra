@@ -26,6 +26,7 @@ from google import genai
 from google.genai import errors, types
 
 from .config import get_settings
+from .offline_ai import offline_diagram_svg, offline_llm, offline_search_images, offline_tts, search_local_images
 
 router = APIRouter(tags=["voice_studio"])
 
@@ -117,7 +118,10 @@ def gemini_call(**kw):
         base_model = (s.gemini_model or "gemini-2.5-flash").strip()
         fb = [m.strip() for m in (s.gemini_fallback_models or "gemini-2.5-flash,gemini-2.0-flash").split(",") if m.strip()]
         models = [base_model] + [m for m in fb if m != base_model]
+        net_offline = False
         for mi, m in enumerate(models):
+            if net_offline:
+                break
             for attempt in range(3 if mi == 0 else 2):
                 try:
                     return client.models.generate_content(model=m, **kw)
@@ -129,9 +133,18 @@ def gemini_call(**kw):
                     if e.code in (400, 401, 403, 404, 429):
                         break
                     raise
-    # Automatic Cloudflare Workers AI fallback when GEMINI_API_KEY is missing/invalid/exhausted
+                except Exception as e:
+                    last = e
+                    net_offline = True
+                    break
+    # Automatic Cloudflare Workers AI fallback, then offline local AI/template fallback
     if isinstance(contents, str):
-        return _cloudflare_llm(contents, cfg)
+        try:
+            return _cloudflare_llm(contents, cfg)
+        except Exception:
+            sys_inst = getattr(cfg, "system_instruction", None) or ""
+            want_json = getattr(cfg, "response_mime_type", None) == "application/json"
+            return _LLMResp(offline_llm(contents, sys_inst, want_json))
     if last is not None:
         raise last
     raise HTTPException(503, "Please set a valid GEMINI_API_KEY (starts with AIza...) in backend/.env.")
@@ -149,12 +162,13 @@ def clean_for_tts(text):
 
 
 def cleanup_old_audio(max_age=3600):
-    for f in glob.glob(str(AUDIO_DIR / "*.mp3")):
-        if time.time() - os.path.getmtime(f) > max_age:
-            try:
-                os.remove(f)
-            except OSError:
-                pass
+    for pat in ("*.mp3", "*.wav"):
+        for f in glob.glob(str(AUDIO_DIR / pat)):
+            if time.time() - os.path.getmtime(f) > max_age:
+                try:
+                    os.remove(f)
+                except OSError:
+                    pass
 
 
 async def make_audio(script, voice, path):
@@ -172,18 +186,21 @@ def make_audio_retry(script, voice, path, lang="english"):
         try:
             asyncio.run(make_audio(script, voice, path))
             if os.path.exists(path) and os.path.getsize(path) > 500:
-                return
+                return str(path)
             last = RuntimeError("the voice service returned an empty file")
         except Exception as e:
             last = e
-        time.sleep(1)
+        time.sleep(0.4)
     try:
         gtts_fallback(script, lang, path)
         if os.path.exists(path) and os.path.getsize(path) > 500:
-            return
+            return str(path)
+    except Exception:
+        pass
+    try:
+        return offline_tts(script, voice, path)
     except Exception as e:
-        raise RuntimeError(f"Microsoft voice: {str(last)[:90]} | backup voice: {str(e)[:90]}")
-    raise last
+        raise RuntimeError(f"Offline & online voice failed: {str(e)[:90]} | {str(last)[:80]}")
 
 
 def api_error_response(e):
@@ -231,8 +248,8 @@ def generate(data: dict = Body(default={})):
         voice = pick_voice(tone, lang, data.get("voice_gender"))
         cleanup_old_audio()
         name = f"{uuid.uuid4().hex}.mp3"
-        make_audio_retry(script, voice, str(AUDIO_DIR / name), lang)
-        return {"script": script, "audio_url": f"/static/audio/{name}"}
+        actual_path = make_audio_retry(script, voice, str(AUDIO_DIR / name), lang) or str(AUDIO_DIR / name)
+        return {"script": script, "audio_url": f"/static/audio/{Path(actual_path).name}"}
     except errors.APIError as e:
         return api_error_response(e)
     except Exception as e:
@@ -342,8 +359,8 @@ def tts(data: dict = Body(default={})):
         voice = pick_voice(tone, lang, data.get("voice_gender"))
         cleanup_old_audio()
         name = f"{uuid.uuid4().hex}.mp3"
-        make_audio_retry(text, voice, str(AUDIO_DIR / name), lang)
-        return {"audio_url": f"/static/audio/{name}"}
+        actual_path = make_audio_retry(text, voice, str(AUDIO_DIR / name), lang) or str(AUDIO_DIR / name)
+        return {"audio_url": f"/static/audio/{Path(actual_path).name}"}
     except Exception as e:
         return JSONResponse({"error": f"Voice problem ({type(e).__name__}): {str(e)[:160]}"}, status_code=500)
 
@@ -886,6 +903,12 @@ def image(q: str = Query(default=""), p: str = Query(default=""), style: str = Q
             uri = _pollinations(scene)
         except Exception as e:
             why.append(f"pollinations: {e}")
+    if not uri:
+        loc = search_local_images(q or p, limit=1)
+        if loc:
+            uri = loc[0]["url"]
+        else:
+            uri = offline_diagram_svg(q or base_desc, "ClassMitra", style, variant=n)
     if uri:
         _img_cache[ck] = uri
     return {"url": uri, "why": "; ".join(why)[:300]}
@@ -1178,6 +1201,10 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
             for idx_m, item in enumerate(_math_table_svgs(num)):
                 add_result(item["title"], item["url"], item["source"], series_id=f"math_{num}_{idx_m}")
 
+    # Also check any local offline saved visuals matching this query first
+    for loc_item in search_local_images(q, limit=4):
+        add_result(loc_item["title"], loc_item["url"], loc_item["source"], series_id=f"loc_{loc_item['title']}")
+
     # Wikipedia canonical article lookup + article media-list diverse images
     pop_noise = re.compile(r"\b(studio album|album by|song by|singer|discography|film|television series|video game|elections? were held)\b", re.I)
     if not summary:
@@ -1293,6 +1320,12 @@ def smart_search(q: str = Query(default=""), subject: str = Query(default="Gener
             add_result(f"{clean_topic} ({vi + 1})", uri, "ClassMitra AI", series_id=f"ai_{vi}_{clean_topic}")
         vi += 1
 
+    if len(results) < 5:
+        for off_it in offline_search_images(q, subject, style_hint):
+            add_result(off_it["title"], off_it["url"], off_it["source"], series_id=f"off_{len(results)}_{off_it['title']}")
+            if len(results) >= 5:
+                break
+
     return {
         "query": q, "wiki_title": wiki_title, "summary": summary, "wiki_url": wiki_url,
         "google_url": "https://www.google.com/search?" + urllib.parse.urlencode({"q": f"{q} {subject}".strip()}),
@@ -1357,8 +1390,8 @@ def explain_board(data: dict = Body(default={})):
         voice = pick_voice("teacher", lang, "female")
         cleanup_old_audio()
         name = f"{uuid.uuid4().hex}.mp3"
-        make_audio_retry(script, voice, str(AUDIO_DIR / name), lang)
-        return {"script": script, "audio_url": f"/static/audio/{name}"}
+        actual_path = make_audio_retry(script, voice, str(AUDIO_DIR / name), lang) or str(AUDIO_DIR / name)
+        return {"script": script, "audio_url": f"/static/audio/{Path(actual_path).name}"}
     except errors.APIError as e:
         return api_error_response(e)
     except Exception as e:

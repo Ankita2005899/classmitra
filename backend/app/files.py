@@ -215,6 +215,7 @@ def call_gemini(prompt: str) -> str:
     cf_tok = (getattr(s, "cf_api_token", "") or "").strip()
     has_cf = bool(cf_acct and cf_tok and not cf_acct.startswith("paste_") and not cf_tok.startswith("paste_"))
 
+    network_failed = False
     err: HTTPException | None = None
     if key and not key.lower().startswith("fake"):
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{s.gemini_model}:generateContent"
@@ -226,15 +227,24 @@ def call_gemini(prompt: str) -> str:
                 return r.json()["candidates"][0]["content"]["parts"][0]["text"]
             reason = (r.json().get("error") or {}).get("status") or r.reason_phrase
             err = HTTPException(502, f"Gemini says ({r.status_code}): {reason}")
-        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+        except httpx.HTTPError as exc:
+            network_failed = True
+            err = HTTPException(502, f"Gemini error: {type(exc).__name__}")
+        except (KeyError, IndexError, ValueError) as exc:
             err = HTTPException(502, f"Gemini error: {type(exc).__name__}")
     else:
         err = HTTPException(503, "AI teacher needs a Gemini API key in backend/.env.")
 
     if has_cf:
-        from .voice_studio import _cloudflare_llm
-        from google.genai import types as _gtypes
-        return _cloudflare_llm(prompt, _gtypes.GenerateContentConfig(response_mime_type="application/json")).text
+        try:
+            from .voice_studio import _cloudflare_llm
+            from google.genai import types as _gtypes
+            return _cloudflare_llm(prompt, _gtypes.GenerateContentConfig(response_mime_type="application/json")).text
+        except Exception:
+            network_failed = True
+    if network_failed:
+        from .offline_ai import offline_llm
+        return offline_llm(prompt, '"sections" "narration"', want_json=True)
     raise err
 
 

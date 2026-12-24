@@ -584,8 +584,8 @@ async function uploadWhisperChunk(floatSamples, sampleRate) {
   statusEl.textContent = "🌊 WhisperFlow transcribing & filtering key points…";
   try {
     const r = await fetch("/whisperflow", { method: "POST", body: fd });
-    if (r.status === 503) {
-      statusEl.textContent = "WhisperFlow cloud key unavailable — switching to Browser Mic";
+    if (r.status === 502 || r.status === 503) {
+      statusEl.textContent = "Offline / cloud Whisper unavailable — switching to Browser Mic";
       $("micEngine").value = "browser";
       if (listening) { stopMic(); startBrowserMic(); }
       return;
@@ -609,7 +609,7 @@ async function uploadWhisperChunk(floatSamples, sampleRate) {
 }
 
 async function startWhisperFlow() {
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+  if (!navigator.onLine || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     return startBrowserMic();
   }
   try {
